@@ -14,7 +14,138 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      chat_messages: {
+        Row: {
+          content: string
+          created_at: string
+          id: string
+          role: Database["public"]["Enums"]["chat_role"]
+          user_id: string
+        }
+        Insert: {
+          content: string
+          created_at?: string
+          id?: string
+          role: Database["public"]["Enums"]["chat_role"]
+          user_id: string
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["chat_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
+      energy_logs: {
+        Row: {
+          id: string
+          level: Database["public"]["Enums"]["energy_level"]
+          logged_at: string
+          mood_note: string | null
+          user_id: string
+        }
+        Insert: {
+          id?: string
+          level: Database["public"]["Enums"]["energy_level"]
+          logged_at?: string
+          mood_note?: string | null
+          user_id: string
+        }
+        Update: {
+          id?: string
+          level?: Database["public"]["Enums"]["energy_level"]
+          logged_at?: string
+          mood_note?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          created_at: string
+          display_name: string | null
+          id: string
+          peak_hours: Json | null
+          sleep_end: string | null
+          sleep_start: string | null
+          timezone: string | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          display_name?: string | null
+          id: string
+          peak_hours?: Json | null
+          sleep_end?: string | null
+          sleep_start?: string | null
+          timezone?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          display_name?: string | null
+          id?: string
+          peak_hours?: Json | null
+          sleep_end?: string | null
+          sleep_start?: string | null
+          timezone?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      tasks: {
+        Row: {
+          completed_at: string | null
+          created_at: string
+          deadline: string | null
+          energy_required: Database["public"]["Enums"]["energy_level"] | null
+          estimated_minutes: number | null
+          id: string
+          notes: string | null
+          priority: number | null
+          scheduled_end: string | null
+          scheduled_start: string | null
+          status: Database["public"]["Enums"]["task_status"]
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          completed_at?: string | null
+          created_at?: string
+          deadline?: string | null
+          energy_required?: Database["public"]["Enums"]["energy_level"] | null
+          estimated_minutes?: number | null
+          id?: string
+          notes?: string | null
+          priority?: number | null
+          scheduled_end?: string | null
+          scheduled_start?: string | null
+          status?: Database["public"]["Enums"]["task_status"]
+          title: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          completed_at?: string | null
+          created_at?: string
+          deadline?: string | null
+          energy_required?: Database["public"]["Enums"]["energy_level"] | null
+          estimated_minutes?: number | null
+          id?: string
+          notes?: string | null
+          priority?: number | null
+          scheduled_end?: string | null
+          scheduled_start?: string | null
+          status?: Database["public"]["Enums"]["task_status"]
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
@@ -23,7 +154,9 @@ export type Database = {
       [_ in never]: never
     }
     Enums: {
-      [_ in never]: never
+      chat_role: "user" | "assistant" | "system"
+      energy_level: "low" | "medium" | "high"
+      task_status: "pending" | "in_progress" | "done" | "skipped"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +283,10 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      chat_role: ["user", "assistant", "system"],
+      energy_level: ["low", "medium", "high"],
+      task_status: ["pending", "in_progress", "done", "skipped"],
+    },
   },
 } as const
