@@ -1,1 +1,7 @@
 project_id = "jdglqjoxvwdlcuauomqh"
+
+[functions.coach-chat]
+verify_jwt = true
+
+[functions.generate-plan]
+verify_jwt = true
