@@ -15,6 +15,7 @@ import { Route as FocusRouteImport } from './routes/focus'
 import { Route as CoachRouteImport } from './routes/coach'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ApiLatestMessageRouteImport } from './routes/api.latest-message'
 
 const TodayRoute = TodayRouteImport.update({
   id: '/today',
@@ -46,6 +47,11 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiLatestMessageRoute = ApiLatestMessageRouteImport.update({
+  id: '/api/latest-message',
+  path: '/api/latest-message',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -54,6 +60,7 @@ export interface FileRoutesByFullPath {
   '/focus': typeof FocusRoute
   '/tasks': typeof TasksRoute
   '/today': typeof TodayRoute
+  '/api/latest-message': typeof ApiLatestMessageRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -62,6 +69,7 @@ export interface FileRoutesByTo {
   '/focus': typeof FocusRoute
   '/tasks': typeof TasksRoute
   '/today': typeof TodayRoute
+  '/api/latest-message': typeof ApiLatestMessageRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -71,13 +79,36 @@ export interface FileRoutesById {
   '/focus': typeof FocusRoute
   '/tasks': typeof TasksRoute
   '/today': typeof TodayRoute
+  '/api/latest-message': typeof ApiLatestMessageRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/auth' | '/coach' | '/focus' | '/tasks' | '/today'
+  fullPaths:
+    | '/'
+    | '/auth'
+    | '/coach'
+    | '/focus'
+    | '/tasks'
+    | '/today'
+    | '/api/latest-message'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/auth' | '/coach' | '/focus' | '/tasks' | '/today'
-  id: '__root__' | '/' | '/auth' | '/coach' | '/focus' | '/tasks' | '/today'
+  to:
+    | '/'
+    | '/auth'
+    | '/coach'
+    | '/focus'
+    | '/tasks'
+    | '/today'
+    | '/api/latest-message'
+  id:
+    | '__root__'
+    | '/'
+    | '/auth'
+    | '/coach'
+    | '/focus'
+    | '/tasks'
+    | '/today'
+    | '/api/latest-message'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -87,6 +118,7 @@ export interface RootRouteChildren {
   FocusRoute: typeof FocusRoute
   TasksRoute: typeof TasksRoute
   TodayRoute: typeof TodayRoute
+  ApiLatestMessageRoute: typeof ApiLatestMessageRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -133,6 +165,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/latest-message': {
+      id: '/api/latest-message'
+      path: '/api/latest-message'
+      fullPath: '/api/latest-message'
+      preLoaderRoute: typeof ApiLatestMessageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -143,6 +182,7 @@ const rootRouteChildren: RootRouteChildren = {
   FocusRoute: FocusRoute,
   TasksRoute: TasksRoute,
   TodayRoute: TodayRoute,
+  ApiLatestMessageRoute: ApiLatestMessageRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
