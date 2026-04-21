@@ -24,26 +24,72 @@ function AuthPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    const trimmedEmail = email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      toast.error("Please enter a valid email address");
+      return;
+    }
+    if (password.length < 6) {
+      toast.error("Password must be at least 6 characters");
+      return;
+    }
+
     setLoading(true);
     try {
       if (mode === "signup") {
-        const { error } = await supabase.auth.signUp({
-          email,
+        const { data, error } = await supabase.auth.signUp({
+          email: trimmedEmail,
           password,
           options: {
             emailRedirectTo: `${window.location.origin}/today`,
-            data: { display_name: name || email.split("@")[0] },
+            data: { display_name: name.trim() || trimmedEmail.split("@")[0] },
           },
         });
-        if (error) throw error;
-        toast.success("Welcome aboard ✨");
+        if (error) {
+          if (error.message.toLowerCase().includes("registered") || error.message.toLowerCase().includes("exists")) {
+            toast.error("An account with this email already exists. Try signing in.");
+            setMode("signin");
+          } else {
+            toast.error(error.message);
+          }
+          return;
+        }
+        if (data.session) {
+          toast.success("Welcome aboard ✨");
+          navigate({ to: "/today" });
+        } else {
+          // Auto-confirm should be on, but fall back gracefully
+          const { error: signInError } = await supabase.auth.signInWithPassword({
+            email: trimmedEmail,
+            password,
+          });
+          if (signInError) {
+            toast.success("Account created. Please sign in.");
+            setMode("signin");
+          } else {
+            toast.success("Welcome aboard ✨");
+            navigate({ to: "/today" });
+          }
+        }
       } else {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
-        if (error) throw error;
+        const { error } = await supabase.auth.signInWithPassword({
+          email: trimmedEmail,
+          password,
+        });
+        if (error) {
+          if (error.message.toLowerCase().includes("invalid")) {
+            toast.error("Incorrect email or password");
+          } else {
+            toast.error(error.message);
+          }
+          return;
+        }
         toast.success("Welcome back");
+        navigate({ to: "/today" });
       }
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "Something went wrong";
+      const message = err instanceof Error ? err.message : "Network error. Please try again.";
       toast.error(message);
     } finally {
       setLoading(false);
