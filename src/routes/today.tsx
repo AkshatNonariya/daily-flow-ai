@@ -131,8 +131,9 @@ function Today() {
     if (!user || tasks.length === 0) return;
     setGenerating(true);
     try {
-      const data = await invokeEdgeFunction<{ schedule?: Array<{ task_id: string; start_iso: string; end_iso: string }> }>("generate-plan", {
-        body: {
+      const data = await invokeEdgeFunction<{ schedule?: Array<{ task_id: string; start_iso: string; end_iso: string }> }>(
+        "generate-plan",
+        {
           tasks: tasks.map((t) => ({
             id: t.id,
             title: t.title,
@@ -145,7 +146,7 @@ function Today() {
           peakHours: ["09:00", "11:30"],
           now: new Date().toISOString(),
         },
-      });
+      );
 
       const schedule: Array<{ task_id: string; start_iso: string; end_iso: string }> =
         data?.schedule ?? [];

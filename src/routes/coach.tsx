@@ -95,9 +95,10 @@ function Coach() {
     setMessages((p) => [...p, { role: "assistant", content: "" }]);
 
     try {
-      const data = await invokeEdgeFunction<{ message?: string; action?: { kind: string; count: number } | null }>("coach-chat", {
-        body: { messages: [...messages, userMsg], context },
-      });
+      const data = await invokeEdgeFunction<{ message?: string; action?: { kind: string; count: number } | null }>(
+        "coach-chat",
+        { messages: [...messages, userMsg], context },
+      );
 
       const reply: string = (data?.message as string) ?? "I'm here.";
       const action = data?.action as { kind: string; count: number } | null;
