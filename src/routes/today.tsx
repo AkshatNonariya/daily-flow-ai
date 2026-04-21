@@ -59,6 +59,18 @@ function Today() {
     return d.toISOString();
   }, []);
 
+  const refreshTasks = async () => {
+    if (!user) return;
+    const { data } = await supabase
+      .from("tasks")
+      .select("*")
+      .eq("user_id", user.id)
+      .neq("status", "done")
+      .order("scheduled_start", { ascending: true, nullsFirst: false })
+      .order("priority", { ascending: true });
+    setTasks((data ?? []) as Task[]);
+  };
+
   useEffect(() => {
     if (!user) return;
     (async () => {
@@ -70,8 +82,8 @@ function Today() {
           .select("*")
           .eq("user_id", user.id)
           .neq("status", "done")
-          .order("priority", { ascending: true })
-          .order("created_at", { ascending: true }),
+          .order("scheduled_start", { ascending: true, nullsFirst: false })
+          .order("priority", { ascending: true }),
         supabase
           .from("energy_logs")
           .select("level, logged_at")
@@ -89,6 +101,21 @@ function Today() {
       setLoading(false);
     })();
   }, [user, todayStart, todayEnd]);
+
+  // Realtime: when tasks change (e.g. coach reschedules), refresh
+  useEffect(() => {
+    if (!user) return;
+    const channel = supabase
+      .channel(`tasks-${user.id}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "tasks", filter: `user_id=eq.${user.id}` },
+        () => { refreshTasks(); }
+      )
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user]);
 
   const logEnergy = async (level: EnergyLevel) => {
     if (!user) return;
