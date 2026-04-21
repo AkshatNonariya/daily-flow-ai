@@ -27,7 +27,7 @@ const STARTERS = [
 ];
 
 function Coach() {
-  const { user, session } = useAuth();
+  const { user } = useAuth();
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
   const [streaming, setStreaming] = useState(false);
@@ -55,7 +55,7 @@ function Coach() {
   }, [messages, streaming]);
 
   const send = async (text: string) => {
-    if (!text.trim() || !user || !session) return;
+    if (!text.trim() || !user) return;
     const userMsg: Msg = { role: "user", content: text.trim() };
     setMessages((p) => [...p, userMsg]);
     setInput("");
