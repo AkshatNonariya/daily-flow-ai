@@ -27,7 +27,7 @@ const STARTERS = [
 ];
 
 function Coach() {
-  const { user, session } = useAuth();
+  const { user } = useAuth();
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
   const [streaming, setStreaming] = useState(false);
@@ -55,7 +55,7 @@ function Coach() {
   }, [messages, streaming]);
 
   const send = async (text: string) => {
-    if (!text.trim() || !user || !session) return;
+    if (!text.trim() || !user) return;
     const userMsg: Msg = { role: "user", content: text.trim() };
     setMessages((p) => [...p, userMsg]);
     setInput("");
@@ -64,7 +64,7 @@ function Coach() {
     // Persist user message (fire-and-forget)
     supabase.from("chat_messages").insert({ user_id: user.id, role: "user", content: userMsg.content });
 
-    // Build context
+    // Build context (include task IDs so the AI can act on them)
     const today = new Date();
     const dayStart = new Date(today);
     dayStart.setHours(0, 0, 0, 0);
@@ -72,7 +72,7 @@ function Coach() {
     const [tasksRes, energyRes] = await Promise.all([
       supabase
         .from("tasks")
-        .select("title, energy_required, estimated_minutes, status, scheduled_start")
+        .select("id, title, energy_required, estimated_minutes, status, scheduled_start")
         .eq("user_id", user.id)
         .neq("status", "done")
         .limit(15),
@@ -91,79 +91,47 @@ function Coach() {
       time: today.toLocaleString(),
     };
 
-    let assistantContent = "";
     setMessages((p) => [...p, { role: "assistant", content: "" }]);
 
     try {
-      const url = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/coach-chat`;
-      const resp = await fetch(url, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${session.access_token}`,
-        },
-        body: JSON.stringify({
-          messages: [...messages, userMsg],
-          context,
-        }),
+      const { data, error } = await supabase.functions.invoke("coach-chat", {
+        body: { messages: [...messages, userMsg], context },
       });
 
-      if (!resp.ok || !resp.body) {
-        if (resp.status === 429) toast.error("Slow down a sec — rate limit hit.");
-        else if (resp.status === 402) toast.error("AI credits exhausted. Top up in Settings → Workspace → Usage.");
+      if (error) {
+        const status = (error as { context?: { status?: number } }).context?.status;
+        if (status === 429) toast.error("Slow down a sec — rate limit hit.");
+        else if (status === 402) toast.error("AI credits exhausted. Top up in Settings → Workspace → Usage.");
         else toast.error("Coach hit a snag.");
         setMessages((p) => p.slice(0, -1));
         return;
       }
 
-      const reader = resp.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-      let done = false;
+      const reply: string = (data?.message as string) ?? "I'm here.";
+      const action = data?.action as { kind: string; count: number } | null;
 
-      while (!done) {
-        const { done: rdone, value } = await reader.read();
-        if (rdone) break;
-        buffer += decoder.decode(value, { stream: true });
+      setMessages((prev) => {
+        const next = [...prev];
+        next[next.length - 1] = { role: "assistant", content: reply };
+        return next;
+      });
 
-        let idx: number;
-        while ((idx = buffer.indexOf("\n")) !== -1) {
-          let line = buffer.slice(0, idx);
-          buffer = buffer.slice(idx + 1);
-          if (line.endsWith("\r")) line = line.slice(0, -1);
-          if (!line || line.startsWith(":")) continue;
-          if (!line.startsWith("data: ")) continue;
-          const json = line.slice(6).trim();
-          if (json === "[DONE]") { done = true; break; }
-          try {
-            const parsed = JSON.parse(json);
-            const delta = parsed?.choices?.[0]?.delta?.content;
-            if (delta) {
-              assistantContent += delta;
-              setMessages((prev) => {
-                const next = [...prev];
-                next[next.length - 1] = { role: "assistant", content: assistantContent };
-                return next;
-              });
-            }
-          } catch {
-            buffer = line + "\n" + buffer;
-            break;
-          }
-        }
+      if (action?.kind === "reschedule" && action.count > 0) {
+        toast.success(`Reshaped ${action.count} task${action.count === 1 ? "" : "s"}`);
+      } else if (action?.kind === "clear" && action.count > 0) {
+        toast.success(`Cleared ${action.count} from today`);
       }
 
       // Persist assistant message
-      if (assistantContent) {
-        supabase.from("chat_messages").insert({
-          user_id: user.id,
-          role: "assistant",
-          content: assistantContent,
-        });
-      }
+      supabase.from("chat_messages").insert({
+        user_id: user.id,
+        role: "assistant",
+        content: reply,
+      });
     } catch (e) {
-      const msg = e instanceof Error ? e.message : "Stream failed";
+      const msg = e instanceof Error ? e.message : "Coach failed";
       toast.error(msg);
+      setMessages((p) => p.slice(0, -1));
     } finally {
       setStreaming(false);
     }
