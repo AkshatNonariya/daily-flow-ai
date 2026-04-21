@@ -3,6 +3,7 @@ import { RequireAuth } from "@/components/RequireAuth";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { EdgeFunctionError, invokeEdgeFunction } from "@/lib/invoke-edge-function";
 import { EnergyPicker, energyColorVar } from "@/components/EnergyPicker";
 import { Sparkles, Loader2, CheckCircle2, Circle, Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -130,7 +131,7 @@ function Today() {
     if (!user || tasks.length === 0) return;
     setGenerating(true);
     try {
-      const { data, error } = await supabase.functions.invoke("generate-plan", {
+      const data = await invokeEdgeFunction<{ schedule?: Array<{ task_id: string; start_iso: string; end_iso: string }> }>("generate-plan", {
         body: {
           tasks: tasks.map((t) => ({
             id: t.id,
@@ -145,7 +146,7 @@ function Today() {
           now: new Date().toISOString(),
         },
       });
-      if (error) throw error;
+
       const schedule: Array<{ task_id: string; start_iso: string; end_iso: string }> =
         data?.schedule ?? [];
       if (schedule.length === 0) {
@@ -172,7 +173,11 @@ function Today() {
       setTasks((refreshed ?? []) as Task[]);
       toast.success("Day reshaped around your energy");
     } catch (e) {
-      const msg = e instanceof Error ? e.message : "Plan failed";
+      const msg = e instanceof EdgeFunctionError && e.status === 401
+        ? "Your session expired. Please sign in again."
+        : e instanceof Error
+          ? e.message
+          : "Plan failed";
       toast.error(msg);
     } finally {
       setGenerating(false);

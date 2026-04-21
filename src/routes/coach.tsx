@@ -3,6 +3,7 @@ import { RequireAuth } from "@/components/RequireAuth";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { EdgeFunctionError, invokeEdgeFunction } from "@/lib/invoke-edge-function";
 import { Send, Loader2, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 
@@ -55,7 +56,7 @@ function Coach() {
   }, [messages, streaming]);
 
   const send = async (text: string) => {
-    if (!text.trim() || !user) return;
+    if (streaming || !text.trim() || !user) return;
     const userMsg: Msg = { role: "user", content: text.trim() };
     setMessages((p) => [...p, userMsg]);
     setInput("");
@@ -94,18 +95,9 @@ function Coach() {
     setMessages((p) => [...p, { role: "assistant", content: "" }]);
 
     try {
-      const { data, error } = await supabase.functions.invoke("coach-chat", {
+      const data = await invokeEdgeFunction<{ message?: string; action?: { kind: string; count: number } | null }>("coach-chat", {
         body: { messages: [...messages, userMsg], context },
       });
-
-      if (error) {
-        const status = (error as { context?: { status?: number } }).context?.status;
-        if (status === 429) toast.error("Slow down a sec — rate limit hit.");
-        else if (status === 402) toast.error("AI credits exhausted. Top up in Settings → Workspace → Usage.");
-        else toast.error("Coach hit a snag.");
-        setMessages((p) => p.slice(0, -1));
-        return;
-      }
 
       const reply: string = (data?.message as string) ?? "I'm here.";
       const action = data?.action as { kind: string; count: number } | null;
@@ -129,7 +121,17 @@ function Coach() {
         content: reply,
       });
     } catch (e) {
-      const msg = e instanceof Error ? e.message : "Coach failed";
+      const msg = e instanceof EdgeFunctionError
+        ? e.status === 429
+          ? "Slow down a sec — rate limit hit."
+          : e.status === 402
+            ? "AI credits exhausted. Top up in Settings → Workspace → Usage."
+            : e.status === 401
+              ? "Your session expired. Please sign in again."
+              : e.message
+        : e instanceof Error
+          ? e.message
+          : "Coach failed";
       toast.error(msg);
       setMessages((p) => p.slice(0, -1));
     } finally {
