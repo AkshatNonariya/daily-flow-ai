@@ -4,8 +4,9 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { EnergyPicker, energyColorVar } from "@/components/EnergyPicker";
-import { Loader2, Plus, Trash2, X } from "lucide-react";
+import { Bell, BellOff, Loader2, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
+import { formatCountdown, useReminders, useTaskReminder } from "@/hooks/useReminders";
 
 export const Route = createFileRoute("/tasks")({
   component: () => (
