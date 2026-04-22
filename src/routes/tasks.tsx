@@ -4,8 +4,9 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { EnergyPicker, energyColorVar } from "@/components/EnergyPicker";
-import { Loader2, Plus, Trash2, X } from "lucide-react";
+import { Bell, BellOff, Loader2, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
+import { formatCountdown, useReminders, useTaskReminder } from "@/hooks/useReminders";
 
 export const Route = createFileRoute("/tasks")({
   component: () => (
@@ -127,41 +128,7 @@ function Tasks() {
             </button>
           </div>
         ) : (
-          tasks.map((t) => (
-            <div
-              key={t.id}
-              className={`flex items-center gap-3 rounded-2xl bg-surface p-4 shadow-soft transition-opacity ${
-                t.status === "done" ? "opacity-50" : ""
-              }`}
-            >
-              <button
-                onClick={() => toggle(t)}
-                className={`h-5 w-5 shrink-0 rounded-full border-2 transition-colors ${
-                  t.status === "done" ? "border-primary bg-primary" : "border-border"
-                }`}
-                aria-label="Toggle complete"
-              />
-              <div className="min-w-0 flex-1">
-                <p className={`truncate text-sm font-medium text-foreground ${t.status === "done" ? "line-through" : ""}`}>
-                  {t.title}
-                </p>
-                <p className="text-[11px] text-muted-foreground">
-                  {t.estimated_minutes} min · {t.energy_required} energy
-                </p>
-              </div>
-              <span
-                className="h-2 w-2 shrink-0 rounded-full"
-                style={{ backgroundColor: energyColorVar(t.energy_required) }}
-              />
-              <button
-                onClick={() => remove(t.id)}
-                className="shrink-0 text-muted-foreground transition-colors hover:text-destructive"
-                aria-label="Delete"
-              >
-                <Trash2 className="h-4 w-4" />
-              </button>
-            </div>
-          ))
+          tasks.map((t) => <TaskCard key={t.id} task={t} onToggle={toggle} onRemove={remove} />)
         )}
       </div>
 
@@ -233,6 +200,147 @@ function Tasks() {
                 Add task
               </button>
             </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const REMINDER_PRESETS = [5, 10, 15, 30, 60] as const;
+
+function TaskCard({
+  task,
+  onToggle,
+  onRemove,
+}: {
+  task: Task;
+  onToggle: (t: Task) => void;
+  onRemove: (id: string) => void;
+}) {
+  const reminder = useTaskReminder(task.id);
+  const { createReminder, cancelReminder, requestPermission, permission } = useReminders();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [, setTick] = useState(0);
+
+  useEffect(() => {
+    if (!reminder) return;
+    const id = window.setInterval(() => setTick((n) => (n + 1) % 1_000_000), 1000);
+    return () => window.clearInterval(id);
+  }, [reminder]);
+
+  const setReminder = async (minutes: number) => {
+    setMenuOpen(false);
+    if (permission === "default") {
+      await requestPermission();
+    }
+    const r = await createReminder({
+      taskId: task.id,
+      title: task.title,
+      message: `Time to work on "${task.title}".`,
+      minutes,
+    });
+    if (r) toast.success(`Reminder set for ${minutes} min`);
+    else toast.error("Could not set reminder");
+  };
+
+  const clear = async () => {
+    if (!reminder) return;
+    await cancelReminder(reminder.id);
+    toast.success("Reminder cleared");
+  };
+
+  return (
+    <div
+      className={`relative rounded-2xl bg-surface p-4 shadow-soft transition-opacity ${
+        task.status === "done" ? "opacity-50" : ""
+      }`}
+    >
+      <div className="flex items-center gap-3">
+        <button
+          onClick={() => onToggle(task)}
+          className={`h-5 w-5 shrink-0 rounded-full border-2 transition-colors ${
+            task.status === "done" ? "border-primary bg-primary" : "border-border"
+          }`}
+          aria-label="Toggle complete"
+        />
+        <div className="min-w-0 flex-1">
+          <p
+            className={`truncate text-sm font-medium text-foreground ${
+              task.status === "done" ? "line-through" : ""
+            }`}
+          >
+            {task.title}
+          </p>
+          <p className="text-[11px] text-muted-foreground">
+            {task.estimated_minutes} min · {task.energy_required} energy
+          </p>
+        </div>
+        <span
+          className="h-2 w-2 shrink-0 rounded-full"
+          style={{ backgroundColor: energyColorVar(task.energy_required) }}
+        />
+        <button
+          onClick={() => setMenuOpen((v) => !v)}
+          className={`shrink-0 transition-colors ${
+            reminder ? "text-primary" : "text-muted-foreground hover:text-foreground"
+          }`}
+          aria-label={reminder ? "Reminder set" : "Set reminder"}
+        >
+          {reminder ? <Bell className="h-4 w-4" /> : <BellOff className="h-4 w-4" />}
+        </button>
+        <button
+          onClick={() => onRemove(task.id)}
+          className="shrink-0 text-muted-foreground transition-colors hover:text-destructive"
+          aria-label="Delete"
+        >
+          <Trash2 className="h-4 w-4" />
+        </button>
+      </div>
+
+      {reminder && !menuOpen && (
+        <div className="mt-2 flex items-center justify-between rounded-xl bg-primary/10 px-3 py-1.5">
+          <span className="text-[11px] font-medium text-primary">
+            Reminder in {formatCountdown(reminder.fire_at)}
+          </span>
+          <button
+            onClick={clear}
+            className="text-[11px] font-medium text-primary/70 hover:text-primary"
+          >
+            Clear
+          </button>
+        </div>
+      )}
+
+      {menuOpen && (
+        <div className="mt-3 rounded-xl border border-border bg-background p-3">
+          <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+            Remind me in
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {REMINDER_PRESETS.map((m) => (
+              <button
+                key={m}
+                onClick={() => setReminder(m)}
+                className="rounded-full bg-secondary px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-primary hover:text-primary-foreground"
+              >
+                {m < 60 ? `${m} min` : "1 hr"}
+              </button>
+            ))}
+            {reminder && (
+              <button
+                onClick={clear}
+                className="rounded-full bg-destructive/10 px-3 py-1.5 text-xs font-medium text-destructive"
+              >
+                Cancel reminder
+              </button>
+            )}
+            <button
+              onClick={() => setMenuOpen(false)}
+              className="ml-auto rounded-full px-2 py-1.5 text-xs text-muted-foreground"
+            >
+              Close
+            </button>
           </div>
         </div>
       )}
