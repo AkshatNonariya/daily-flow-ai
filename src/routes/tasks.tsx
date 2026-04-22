@@ -128,41 +128,7 @@ function Tasks() {
             </button>
           </div>
         ) : (
-          tasks.map((t) => (
-            <div
-              key={t.id}
-              className={`flex items-center gap-3 rounded-2xl bg-surface p-4 shadow-soft transition-opacity ${
-                t.status === "done" ? "opacity-50" : ""
-              }`}
-            >
-              <button
-                onClick={() => toggle(t)}
-                className={`h-5 w-5 shrink-0 rounded-full border-2 transition-colors ${
-                  t.status === "done" ? "border-primary bg-primary" : "border-border"
-                }`}
-                aria-label="Toggle complete"
-              />
-              <div className="min-w-0 flex-1">
-                <p className={`truncate text-sm font-medium text-foreground ${t.status === "done" ? "line-through" : ""}`}>
-                  {t.title}
-                </p>
-                <p className="text-[11px] text-muted-foreground">
-                  {t.estimated_minutes} min · {t.energy_required} energy
-                </p>
-              </div>
-              <span
-                className="h-2 w-2 shrink-0 rounded-full"
-                style={{ backgroundColor: energyColorVar(t.energy_required) }}
-              />
-              <button
-                onClick={() => remove(t.id)}
-                className="shrink-0 text-muted-foreground transition-colors hover:text-destructive"
-                aria-label="Delete"
-              >
-                <Trash2 className="h-4 w-4" />
-              </button>
-            </div>
-          ))
+          tasks.map((t) => <TaskCard key={t.id} task={t} onToggle={toggle} onRemove={remove} />)
         )}
       </div>
 
