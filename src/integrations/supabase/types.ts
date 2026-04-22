@@ -95,6 +95,50 @@ export type Database = {
         }
         Relationships: []
       }
+      reminders: {
+        Row: {
+          cancelled: boolean
+          created_at: string
+          fire_at: string
+          fired_at: string | null
+          id: string
+          message: string | null
+          task_id: string | null
+          title: string
+          user_id: string
+        }
+        Insert: {
+          cancelled?: boolean
+          created_at?: string
+          fire_at: string
+          fired_at?: string | null
+          id?: string
+          message?: string | null
+          task_id?: string | null
+          title: string
+          user_id: string
+        }
+        Update: {
+          cancelled?: boolean
+          created_at?: string
+          fire_at?: string
+          fired_at?: string | null
+          id?: string
+          message?: string | null
+          task_id?: string | null
+          title?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reminders_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       tasks: {
         Row: {
           completed_at: string | null
