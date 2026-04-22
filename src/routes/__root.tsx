@@ -1,6 +1,7 @@
 import { Outlet, Link, createRootRoute, HeadContent, Scripts, useLocation } from "@tanstack/react-router";
 import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider } from "@/hooks/useAuth";
+import { ReminderProvider } from "@/hooks/useReminders";
 import { ThemeProvider, useTheme } from "@/hooks/useTheme";
 import { Home, ListTodo, Timer, Sparkles, Moon, Sun } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -138,14 +139,16 @@ function RootComponent() {
   return (
     <ThemeProvider>
       <AuthProvider>
-        <div className="min-h-screen bg-background">
-          <TopBar />
-          <main className={mounted ? "" : "opacity-0"}>
-            <Outlet />
-          </main>
-          <BottomNav />
-        </div>
-        <Toaster position="top-center" />
+        <ReminderProvider>
+          <div className="min-h-screen bg-background">
+            <TopBar />
+            <main className={mounted ? "" : "opacity-0"}>
+              <Outlet />
+            </main>
+            <BottomNav />
+          </div>
+          <Toaster position="top-center" />
+        </ReminderProvider>
       </AuthProvider>
     </ThemeProvider>
   );
