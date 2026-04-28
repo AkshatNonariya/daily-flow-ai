@@ -9,7 +9,7 @@ import { EdgeFunctionError, invokeEdgeFunction } from "@/lib/invoke-edge-functio
 type EnergyLevel = "low" | "medium" | "high";
 type VoiceState = "idle" | "listening" | "thinking" | "success" | "error";
 
-type SpeechRecognitionResultLike = SpeechRecognitionResult | {
+type SpeechRecognitionResultLike = {
   isFinal: boolean;
   length: number;
   item(index: number): { transcript: string };
