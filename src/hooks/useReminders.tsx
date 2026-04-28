@@ -21,7 +21,7 @@ interface ReminderContextValue {
   pending: Reminder[];
   permission: NotificationPermission | "unsupported";
   requestPermission: () => Promise<NotificationPermission | "unsupported">;
-  createReminder: (input: { taskId: string | null; title: string; message?: string; minutes: number }) => Promise<Reminder | null>;
+  createReminder: (input: { taskId: string | null; title: string; message?: string; minutes?: number; fireAt?: Date }) => Promise<Reminder | null>;
   cancelReminder: (id: string) => Promise<void>;
 }
 
@@ -183,9 +183,9 @@ export function ReminderProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const createReminder = useCallback<ReminderContextValue["createReminder"]>(
-    async ({ taskId, title, message, minutes }) => {
+    async ({ taskId, title, message, minutes, fireAt }) => {
       if (!user) return null;
-      const fireAt = new Date(Date.now() + minutes * 60_000).toISOString();
+      const fireAtIso = (fireAt ?? new Date(Date.now() + Math.max(1, minutes ?? 1) * 60_000)).toISOString();
       const { data, error } = await supabase
         .from("reminders")
         .insert({
@@ -193,7 +193,7 @@ export function ReminderProvider({ children }: { children: React.ReactNode }) {
           task_id: taskId,
           title,
           message: message ?? null,
-          fire_at: fireAt,
+          fire_at: fireAtIso,
         })
         .select("*")
         .single();
