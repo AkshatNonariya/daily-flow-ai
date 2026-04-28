@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { EdgeFunctionError, invokeEdgeFunction } from "@/lib/invoke-edge-function";
 import { EnergyPicker, energyColorVar } from "@/components/EnergyPicker";
+import { VoiceAssistantButton } from "@/components/VoiceAssistantButton";
 import { Sparkles, Loader2, CheckCircle2, Circle, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Link } from "@tanstack/react-router";
@@ -111,10 +112,14 @@ function Today() {
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "tasks", filter: `user_id=eq.${user.id}` },
-        () => { refreshTasks(); }
+        () => {
+          refreshTasks();
+        },
       )
       .subscribe();
-    return () => { supabase.removeChannel(channel); };
+    return () => {
+      supabase.removeChannel(channel);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
 
@@ -131,22 +136,21 @@ function Today() {
     if (!user || tasks.length === 0) return;
     setGenerating(true);
     try {
-      const data = await invokeEdgeFunction<{ schedule?: Array<{ task_id: string; start_iso: string; end_iso: string }> }>(
-        "generate-plan",
-        {
-          tasks: tasks.map((t) => ({
-            id: t.id,
-            title: t.title,
-            estimated_minutes: t.estimated_minutes,
-            energy_required: t.energy_required,
-            priority: t.priority,
-            deadline: t.deadline,
-          })),
-          currentEnergy: energy,
-          peakHours: ["09:00", "11:30"],
-          now: new Date().toISOString(),
-        },
-      );
+      const data = await invokeEdgeFunction<{
+        schedule?: Array<{ task_id: string; start_iso: string; end_iso: string }>;
+      }>("generate-plan", {
+        tasks: tasks.map((t) => ({
+          id: t.id,
+          title: t.title,
+          estimated_minutes: t.estimated_minutes,
+          energy_required: t.energy_required,
+          priority: t.priority,
+          deadline: t.deadline,
+        })),
+        currentEnergy: energy,
+        peakHours: ["09:00", "11:30"],
+        now: new Date().toISOString(),
+      });
 
       const schedule: Array<{ task_id: string; start_iso: string; end_iso: string }> =
         data?.schedule ?? [];
@@ -161,8 +165,8 @@ function Today() {
             .from("tasks")
             .update({ scheduled_start: s.start_iso, scheduled_end: s.end_iso })
             .eq("id", s.task_id)
-            .eq("user_id", user.id)
-        )
+            .eq("user_id", user.id),
+        ),
       );
       // Refresh
       const { data: refreshed } = await supabase
@@ -174,11 +178,12 @@ function Today() {
       setTasks((refreshed ?? []) as Task[]);
       toast.success("Day reshaped around your energy");
     } catch (e) {
-      const msg = e instanceof EdgeFunctionError && e.status === 401
-        ? "Your session expired. Please sign in again."
-        : e instanceof Error
-          ? e.message
-          : "Plan failed";
+      const msg =
+        e instanceof EdgeFunctionError && e.status === 401
+          ? "Your session expired. Please sign in again."
+          : e instanceof Error
+            ? e.message
+            : "Plan failed";
       toast.error(msg);
     } finally {
       setGenerating(false);
@@ -202,15 +207,29 @@ function Today() {
   return (
     <div className="mx-auto max-w-md px-5 pb-32 pt-[calc(env(safe-area-inset-top)+72px)]">
       <header className="animate-fade-up">
-        <p className="text-sm text-muted-foreground">{greeting()}{name ? "," : ""}</p>
+        <p className="text-sm text-muted-foreground">
+          {greeting()}
+          {name ? "," : ""}
+        </p>
         <h1 className="mt-1 text-3xl tracking-tight text-foreground">{name || "friend"}</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          {new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}
+          {new Date().toLocaleDateString(undefined, {
+            weekday: "long",
+            month: "long",
+            day: "numeric",
+          })}
         </p>
       </header>
 
+      <section className="mt-6 animate-fade-up" style={{ animationDelay: "40ms" }}>
+        <VoiceAssistantButton label="Talk to Lumen" />
+      </section>
+
       {/* Energy check-in */}
-      <section className="mt-7 rounded-3xl bg-surface p-5 shadow-soft animate-fade-up" style={{ animationDelay: "60ms" }}>
+      <section
+        className="mt-7 rounded-3xl bg-surface p-5 shadow-soft animate-fade-up"
+        style={{ animationDelay: "60ms" }}
+      >
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-base font-semibold text-foreground">How's your energy?</h2>
           {savingEnergy && <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />}
@@ -225,13 +244,15 @@ function Today() {
           disabled={generating || tasks.length === 0}
           className="flex w-full items-center justify-center gap-2 rounded-full bg-primary px-6 py-4 text-base font-medium text-primary-foreground shadow-float transition-transform active:scale-[0.98] disabled:opacity-50"
         >
-          {generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+          {generating ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <Sparkles className="h-4 w-4" />
+          )}
           {generating ? "Crafting your day…" : "Generate AI plan"}
         </button>
         {tasks.length === 0 && !loading && (
-          <p className="mt-3 text-center text-xs text-muted-foreground">
-            Add a few tasks first ↓
-          </p>
+          <p className="mt-3 text-center text-xs text-muted-foreground">Add a few tasks first ↓</p>
         )}
       </section>
 
@@ -255,10 +276,7 @@ function Today() {
           <h3 className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
             {scheduled.length > 0 ? "Not yet scheduled" : "Your tasks"}
           </h3>
-          <Link
-            to="/tasks"
-            className="flex items-center gap-1 text-xs font-medium text-primary"
-          >
+          <Link to="/tasks" className="flex items-center gap-1 text-xs font-medium text-primary">
             <Plus className="h-3.5 w-3.5" /> Add
           </Link>
         </div>
