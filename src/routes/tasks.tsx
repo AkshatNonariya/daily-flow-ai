@@ -4,9 +4,9 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { EnergyPicker, energyColorVar } from "@/components/EnergyPicker";
-import { Bell, BellOff, Loader2, Plus, Trash2, X } from "lucide-react";
+import { Bell, BellOff, Clock3, Loader2, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
-import { formatCountdown, useReminders, useTaskReminder } from "@/hooks/useReminders";
+import { formatDuration, formatReminderLabel, useReminders, useTaskReminder } from "@/hooks/useReminders";
 
 export const Route = createFileRoute("/tasks")({
   component: () => (
@@ -208,6 +208,25 @@ function Tasks() {
 }
 
 const REMINDER_PRESETS = [5, 10, 15, 30, 60] as const;
+
+function toTimeInputValue(date: Date) {
+  const h = date.getHours().toString().padStart(2, "0");
+  const m = date.getMinutes().toString().padStart(2, "0");
+  return `${h}:${m}`;
+}
+
+function nextClockDate(value: string) {
+  const [hoursRaw, minutesRaw] = value.split(":");
+  const hours = Number(hoursRaw);
+  const minutes = Number(minutesRaw);
+  if (!Number.isInteger(hours) || !Number.isInteger(minutes) || hours < 0 || hours > 23 || minutes < 0 || minutes > 59) {
+    return null;
+  }
+  const next = new Date();
+  next.setHours(hours, minutes, 0, 0);
+  if (next.getTime() <= Date.now()) next.setDate(next.getDate() + 1);
+  return next;
+}
 
 function TaskCard({
   task,
