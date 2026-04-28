@@ -363,19 +363,83 @@ function TaskCard({
 
       {menuOpen && (
         <div className="mt-3 rounded-xl border border-border bg-background p-3">
-          <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-            Remind me in
-          </p>
-          <div className="flex flex-wrap gap-1.5">
-            {REMINDER_PRESETS.map((m) => (
+          <div className="mb-3 flex rounded-full bg-muted p-1">
+            {(["countdown", "clock"] as const).map((item) => (
               <button
-                key={m}
-                onClick={() => setReminder(m)}
-                className="rounded-full bg-secondary px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-primary hover:text-primary-foreground"
+                key={item}
+                onClick={() => setMode(item)}
+                className={`flex flex-1 items-center justify-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
+                  mode === item ? "bg-surface text-primary shadow-soft" : "text-muted-foreground"
+                }`}
               >
-                {m < 60 ? `${m} min` : "1 hr"}
+                {item === "clock" && <Clock3 className="h-3 w-3" />}
+                {item === "countdown" ? "Countdown" : "Clock"}
               </button>
             ))}
+          </div>
+          <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+            {mode === "countdown" ? "Remind me in" : "Remind me at"}
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {mode === "countdown" ? (
+              <>
+                {REMINDER_PRESETS.map((m) => (
+                  <button
+                    key={m}
+                    onClick={() => setReminder(m)}
+                    className="rounded-full bg-secondary px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-primary hover:text-primary-foreground"
+                  >
+                    {formatDuration(m)}
+                  </button>
+                ))}
+                <div className="mt-2 grid w-full grid-cols-[1fr_1fr_auto] gap-2">
+                  <label className="min-w-0">
+                    <span className="mb-1 block text-[10px] font-medium text-muted-foreground">Hours</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={168}
+                      value={customHours}
+                      onChange={(e) => setCustomHours(Math.max(0, Math.min(168, parseInt(e.target.value || "0"))))}
+                      className="w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-foreground outline-none focus:border-primary"
+                    />
+                  </label>
+                  <label className="min-w-0">
+                    <span className="mb-1 block text-[10px] font-medium text-muted-foreground">Minutes</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={59}
+                      value={customMinutes}
+                      onChange={(e) => setCustomMinutes(Math.max(0, Math.min(59, parseInt(e.target.value || "0"))))}
+                      className="w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-foreground outline-none focus:border-primary"
+                    />
+                  </label>
+                  <button
+                    onClick={setCustomCountdown}
+                    className="self-end rounded-xl bg-primary px-3 py-2 text-xs font-medium text-primary-foreground"
+                  >
+                    Set
+                  </button>
+                </div>
+                <p className="w-full text-[11px] text-muted-foreground">Custom: {formatDuration((Number(customHours) || 0) * 60 + (Number(customMinutes) || 0))}</p>
+              </>
+            ) : (
+              <div className="grid w-full grid-cols-[1fr_auto] gap-2">
+                <input
+                  type="time"
+                  value={clockTime}
+                  onChange={(e) => setClockTime(e.target.value)}
+                  className="rounded-xl border border-border bg-surface px-3 py-2 text-sm text-foreground outline-none focus:border-primary"
+                />
+                <button
+                  onClick={setClockReminder}
+                  className="rounded-xl bg-primary px-4 py-2 text-xs font-medium text-primary-foreground"
+                >
+                  Set
+                </button>
+              </div>
+            )}
             {reminder && (
               <button
                 onClick={clear}
