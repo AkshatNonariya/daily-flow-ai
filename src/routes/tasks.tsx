@@ -240,6 +240,11 @@ function TaskCard({
   const reminder = useTaskReminder(task.id);
   const { createReminder, cancelReminder, requestPermission, permission } = useReminders();
   const [menuOpen, setMenuOpen] = useState(false);
+  const suggestedMinutes = task.estimated_minutes > 60 ? task.estimated_minutes : Math.min(Math.max(task.estimated_minutes, 5), 60);
+  const [customMinutes, setCustomMinutes] = useState(task.estimated_minutes > 60 ? task.estimated_minutes % 60 || 30 : suggestedMinutes);
+  const [customHours, setCustomHours] = useState(Math.max(1, Math.floor(Math.max(task.estimated_minutes, 60) / 60)));
+  const [clockTime, setClockTime] = useState(() => toTimeInputValue(new Date(Date.now() + suggestedMinutes * 60_000)));
+  const [mode, setMode] = useState<"countdown" | "clock">("countdown");
   const [, setTick] = useState(0);
 
   useEffect(() => {
@@ -259,8 +264,33 @@ function TaskCard({
       message: `Time to work on "${task.title}".`,
       minutes,
     });
-    if (r) toast.success(`Reminder set for ${minutes} min`);
+    if (r) toast.success(`Reminder set for ${formatDuration(minutes)}`);
     else toast.error("Could not set reminder");
+  };
+
+  const setClockReminder = async () => {
+    const fireAt = nextClockDate(clockTime);
+    if (!fireAt) return toast.error("Enter a valid 24-hour time");
+    setMenuOpen(false);
+    if (permission === "default") await requestPermission();
+    const r = await createReminder({
+      taskId: task.id,
+      title: task.title,
+      message: `Time to work on "${task.title}".`,
+      fireAt,
+    });
+    if (r) toast.success(`Reminder set for ${formatReminderLabel(r.fire_at)}`);
+    else toast.error("Could not set reminder");
+  };
+
+  const setCustomCountdown = async () => {
+    const hours = Number(customHours) || 0;
+    const minutes = Number(customMinutes) || 0;
+    const total = hours * 60 + minutes;
+    if (total < 1 || hours > 168 || minutes > 59) {
+      return toast.error("Use 1–59 minutes, or up to 168 hours");
+    }
+    await setReminder(total);
   };
 
   const clear = async () => {
@@ -320,7 +350,7 @@ function TaskCard({
       {reminder && !menuOpen && (
         <div className="mt-2 flex items-center justify-between rounded-xl bg-primary/10 px-3 py-1.5">
           <span className="text-[11px] font-medium text-primary">
-            Reminder in {formatCountdown(reminder.fire_at)}
+            {formatReminderLabel(reminder.fire_at)}
           </span>
           <button
             onClick={clear}
