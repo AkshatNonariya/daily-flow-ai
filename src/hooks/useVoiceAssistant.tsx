@@ -17,6 +17,21 @@ import { EdgeFunctionError, invokeEdgeFunction } from "@/lib/invoke-edge-functio
 
 type EnergyLevel = "low" | "medium" | "high";
 type VoiceState = "idle" | "listening" | "thinking" | "success" | "error";
+export type VoiceStyle =
+  | "calm_feminine"
+  | "calm_masculine"
+  | "neutral_professional"
+  | "energetic_coach"
+  | "minimal_robotic";
+export type ResponseLength = "brief" | "balanced" | "detailed";
+
+export interface VoiceSettings {
+  style: VoiceStyle;
+  speed: number;
+  pitch: number;
+  responseLength: ResponseLength;
+  muted: boolean;
+}
 
 type SpeechRecognitionResultLike = {
   isFinal: boolean;
@@ -56,6 +71,8 @@ interface VoiceAssistantContextValue {
   transcript: string;
   response: string;
   error: string;
+  settings: VoiceSettings;
+  updateSettings: (settings: Partial<VoiceSettings>) => void;
   startListening: () => Promise<void>;
   stopListening: () => void;
   runCommand: (command: string) => Promise<void>;
@@ -75,19 +92,123 @@ interface TaskRecord {
 
 const VoiceAssistantContext = createContext<VoiceAssistantContextValue | null>(null);
 
+const DEFAULT_VOICE_SETTINGS: VoiceSettings = {
+  style: "calm_feminine",
+  speed: 0.9,
+  pitch: 1.04,
+  responseLength: "balanced",
+  muted: false,
+};
+
+const VOICE_STYLE_PROFILES: Record<
+  VoiceStyle,
+  { label: string; rate: number; pitch: number; voiceHints: string[]; intro: string }
+> = {
+  calm_feminine: {
+    label: "Calm Feminine",
+    rate: 0.9,
+    pitch: 1.05,
+    voiceHints: ["samantha", "female", "zira", "susan", "google uk english female", "ava"],
+    intro: "Calm, gentle, and warm.",
+  },
+  calm_masculine: {
+    label: "Calm Masculine",
+    rate: 0.88,
+    pitch: 0.94,
+    voiceHints: ["daniel", "male", "david", "google uk english male", "alex", "tom"],
+    intro: "Grounded, steady, and reassuring.",
+  },
+  neutral_professional: {
+    label: "Neutral Professional",
+    rate: 0.96,
+    pitch: 1,
+    voiceHints: ["google us english", "microsoft", "natural", "enhanced"],
+    intro: "Clear, composed, and concise.",
+  },
+  energetic_coach: {
+    label: "Energetic Coach",
+    rate: 1.04,
+    pitch: 1.08,
+    voiceHints: ["google", "samantha", "alex", "natural"],
+    intro: "Bright, focused, and motivating.",
+  },
+  minimal_robotic: {
+    label: "Minimal Robotic",
+    rate: 0.98,
+    pitch: 0.86,
+    voiceHints: ["fred", "microsoft", "google"],
+    intro: "Minimal, direct, and low-emotion.",
+  },
+};
+
+export const VOICE_STYLES = Object.entries(VOICE_STYLE_PROFILES).map(([value, profile]) => ({
+  value: value as VoiceStyle,
+  label: profile.label,
+  intro: profile.intro,
+}));
+
 function recognitionCtor() {
   if (typeof window === "undefined") return null;
   return window.SpeechRecognition ?? window.webkitSpeechRecognition ?? null;
 }
 
-function speak(text: string) {
+function chooseVoice(settings: VoiceSettings) {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) return null;
+  const voices = window.speechSynthesis.getVoices();
+  const hints = VOICE_STYLE_PROFILES[settings.style].voiceHints;
+  return (
+    voices.find((voice) =>
+      hints.some((hint) => `${voice.name} ${voice.lang}`.toLowerCase().includes(hint)),
+    ) ??
+    voices.find((voice) => voice.lang.toLowerCase().startsWith("en")) ??
+    null
+  );
+}
+
+function prepareSpeechText(text: string, settings: VoiceSettings) {
+  if (settings.responseLength === "brief") return text.replace(/\s+/g, " ").trim();
+  return text.replace(/\.\s+/g, ". ... ").replace(/,\s+/g, ", ").replace(/ — /g, ". ... ").trim();
+}
+
+function speak(
+  text: string,
+  settings: VoiceSettings,
+  tone: "gentle" | "focused" | "neutral" = "neutral",
+) {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+  if (settings.muted) return;
   window.speechSynthesis.cancel();
-  const utterance = new SpeechSynthesisUtterance(text);
-  utterance.rate = 0.96;
-  utterance.pitch = 1.02;
-  utterance.volume = 0.9;
+  const profile = VOICE_STYLE_PROFILES[settings.style];
+  const utterance = new SpeechSynthesisUtterance(prepareSpeechText(text, settings));
+  utterance.voice = chooseVoice(settings);
+  utterance.rate = Math.min(
+    1.25,
+    Math.max(0.72, settings.speed * profile.rate * (tone === "gentle" ? 0.94 : 1)),
+  );
+  utterance.pitch = Math.min(
+    1.35,
+    Math.max(0.65, settings.pitch * profile.pitch * (tone === "focused" ? 0.98 : 1)),
+  );
+  utterance.volume = 0.86;
   window.speechSynthesis.speak(utterance);
+}
+
+function inferTone(text: string): "gentle" | "focused" | "neutral" {
+  const lower = text.toLowerCase();
+  if (/\b(tired|exhausted|drained|sad|overwhelmed|anxious|stressed|low)\b/.test(lower))
+    return "gentle";
+  if (/\b(plan|focus|schedule|next|start|work|coach)\b/.test(lower)) return "focused";
+  return "neutral";
+}
+
+function loadVoiceSettings(): VoiceSettings {
+  if (typeof window === "undefined") return DEFAULT_VOICE_SETTINGS;
+  try {
+    const saved = window.localStorage.getItem("lumen-voice-settings");
+    return saved ? { ...DEFAULT_VOICE_SETTINGS, ...JSON.parse(saved) } : DEFAULT_VOICE_SETTINGS;
+  } catch {
+    return DEFAULT_VOICE_SETTINGS;
+  }
 }
 
 function titleCase(value: string) {
@@ -161,24 +282,41 @@ export function VoiceAssistantProvider({ children }: { children: ReactNode }) {
   const [transcript, setTranscript] = useState("");
   const [response, setResponse] = useState("");
   const [error, setError] = useState("");
+  const [settings, setSettings] = useState<VoiceSettings>(loadVoiceSettings);
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
   const finalTranscriptRef = useRef("");
 
-  const respond = useCallback((message: string) => {
-    setResponse(message);
-    setError("");
-    setState("success");
-    toast.success(message);
-    speak(message);
+  const updateSettings = useCallback((nextSettings: Partial<VoiceSettings>) => {
+    setSettings((current) => {
+      const next = { ...current, ...nextSettings };
+      if (typeof window !== "undefined") {
+        window.localStorage.setItem("lumen-voice-settings", JSON.stringify(next));
+      }
+      return next;
+    });
   }, []);
 
-  const fail = useCallback((message: string) => {
-    setError(message);
-    setResponse("");
-    setState("error");
-    toast.error(message);
-    speak(message);
-  }, []);
+  const respond = useCallback(
+    (message: string) => {
+      setResponse(message);
+      setError("");
+      setState("success");
+      toast.success(message);
+      speak(message, settings, inferTone(`${transcript} ${message}`));
+    },
+    [settings, transcript],
+  );
+
+  const fail = useCallback(
+    (message: string) => {
+      setError(message);
+      setResponse("");
+      setState("error");
+      toast.error(message);
+      speak(message, settings, "gentle");
+    },
+    [settings],
+  );
 
   const fetchOpenTasks = useCallback(async () => {
     if (!user) return [] as TaskRecord[];
@@ -495,11 +633,23 @@ export function VoiceAssistantProvider({ children }: { children: ReactNode }) {
       transcript,
       response,
       error,
+      settings,
+      updateSettings,
       startListening,
       stopListening,
       runCommand,
     }),
-    [error, response, runCommand, startListening, state, stopListening, transcript],
+    [
+      error,
+      response,
+      runCommand,
+      settings,
+      startListening,
+      state,
+      stopListening,
+      transcript,
+      updateSettings,
+    ],
   );
 
   return <VoiceAssistantContext.Provider value={value}>{children}</VoiceAssistantContext.Provider>;
