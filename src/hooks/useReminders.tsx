@@ -262,3 +262,24 @@ export function formatCountdown(fireAt: string): string {
   if (m > 0) return `${m}m ${s.toString().padStart(2, "0")}s`;
   return `${s}s`;
 }
+
+export function formatReminderLabel(fireAt: string): string {
+  const target = new Date(fireAt);
+  const ms = target.getTime() - Date.now();
+  const clock = new Intl.DateTimeFormat(undefined, {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(target);
+  if (ms > 0 && ms <= 24 * 60 * 60_000) return `In ${formatCountdown(fireAt)}`;
+  return `At ${clock}`;
+}
+
+export function formatDuration(totalMinutes: number): string {
+  const safeMinutes = Math.max(1, Math.round(totalMinutes));
+  const h = Math.floor(safeMinutes / 60);
+  const m = safeMinutes % 60;
+  if (h > 0 && m > 0) return `${h}h ${m}m`;
+  if (h > 0) return `${h}h`;
+  return `${m}m`;
+}
