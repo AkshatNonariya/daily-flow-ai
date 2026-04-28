@@ -618,11 +618,13 @@ export function VoiceAssistantProvider({ children }: { children: ReactNode }) {
       transcript,
       response,
       error,
+      settings,
+      updateSettings,
       startListening,
       stopListening,
       runCommand,
     }),
-    [error, response, runCommand, startListening, state, stopListening, transcript],
+    [error, response, runCommand, settings, startListening, state, stopListening, transcript, updateSettings],
   );
 
   return <VoiceAssistantContext.Provider value={value}>{children}</VoiceAssistantContext.Provider>;
