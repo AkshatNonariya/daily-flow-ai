@@ -242,7 +242,7 @@ function TaskCard({
   const [menuOpen, setMenuOpen] = useState(false);
   const suggestedMinutes = task.estimated_minutes > 60 ? task.estimated_minutes : Math.min(Math.max(task.estimated_minutes, 5), 60);
   const [customMinutes, setCustomMinutes] = useState(task.estimated_minutes > 60 ? task.estimated_minutes % 60 || 30 : suggestedMinutes);
-  const [customHours, setCustomHours] = useState(Math.max(1, Math.floor(Math.max(task.estimated_minutes, 60) / 60)));
+  const [customHours, setCustomHours] = useState(task.estimated_minutes > 60 ? Math.floor(task.estimated_minutes / 60) : 0);
   const [clockTime, setClockTime] = useState(() => toTimeInputValue(new Date(Date.now() + suggestedMinutes * 60_000)));
   const [mode, setMode] = useState<"countdown" | "clock">("countdown");
   const [, setTick] = useState(0);
