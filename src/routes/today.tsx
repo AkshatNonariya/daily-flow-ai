@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { EdgeFunctionError, invokeEdgeFunction } from "@/lib/invoke-edge-function";
 import { EnergyPicker, energyColorVar } from "@/components/EnergyPicker";
+import { VoiceAssistantButton } from "@/components/VoiceAssistantButton";
 import { Sparkles, Loader2, CheckCircle2, Circle, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Link } from "@tanstack/react-router";
@@ -208,6 +209,10 @@ function Today() {
           {new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}
         </p>
       </header>
+
+      <section className="mt-6 animate-fade-up" style={{ animationDelay: "40ms" }}>
+        <VoiceAssistantButton label="Talk to Lumen" />
+      </section>
 
       {/* Energy check-in */}
       <section className="mt-7 rounded-3xl bg-surface p-5 shadow-soft animate-fade-up" style={{ animationDelay: "60ms" }}>
