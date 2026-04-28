@@ -47,7 +47,7 @@ function Coach() {
         .in("role", ["user", "assistant"])
         .order("created_at", { ascending: true })
         .limit(50);
-      setMessages(((data ?? []) as Msg[]));
+      setMessages((data ?? []) as Msg[]);
       setHistoryLoaded(true);
     })();
   }, [user]);
@@ -64,7 +64,9 @@ function Coach() {
     setStreaming(true);
 
     // Persist user message (fire-and-forget)
-    supabase.from("chat_messages").insert({ user_id: user.id, role: "user", content: userMsg.content });
+    supabase
+      .from("chat_messages")
+      .insert({ user_id: user.id, role: "user", content: userMsg.content });
 
     // Build context (include task IDs so the AI can act on them)
     const today = new Date();
@@ -96,10 +98,10 @@ function Coach() {
     setMessages((p) => [...p, { role: "assistant", content: "" }]);
 
     try {
-      const data = await invokeEdgeFunction<{ message?: string; action?: { kind: string; count: number } | null }>(
-        "coach-chat",
-        { messages: [...messages, userMsg], context },
-      );
+      const data = await invokeEdgeFunction<{
+        message?: string;
+        action?: { kind: string; count: number } | null;
+      }>("coach-chat", { messages: [...messages, userMsg], context });
 
       const reply: string = (data?.message as string) ?? "I'm here.";
       const action = data?.action as { kind: string; count: number } | null;
@@ -123,17 +125,18 @@ function Coach() {
         content: reply,
       });
     } catch (e) {
-      const msg = e instanceof EdgeFunctionError
-        ? e.status === 429
-          ? "Slow down a sec — rate limit hit."
-          : e.status === 402
-            ? "AI credits exhausted. Top up in Settings → Workspace → Usage."
-            : e.status === 401
-              ? "Your session expired. Please sign in again."
-              : e.message
-        : e instanceof Error
-          ? e.message
-          : "Coach failed";
+      const msg =
+        e instanceof EdgeFunctionError
+          ? e.status === 429
+            ? "Slow down a sec — rate limit hit."
+            : e.status === 402
+              ? "AI credits exhausted. Top up in Settings → Workspace → Usage."
+              : e.status === 401
+                ? "Your session expired. Please sign in again."
+                : e.message
+          : e instanceof Error
+            ? e.message
+            : "Coach failed";
       toast.error(msg);
       setMessages((p) => p.slice(0, -1));
     } finally {
@@ -176,9 +179,18 @@ function Coach() {
           <div className="flex justify-start">
             <div className="rounded-3xl rounded-bl-sm bg-surface px-4 py-3 shadow-soft">
               <div className="flex gap-1">
-                <span className="h-2 w-2 animate-bounce rounded-full bg-muted-foreground" style={{ animationDelay: "0ms" }} />
-                <span className="h-2 w-2 animate-bounce rounded-full bg-muted-foreground" style={{ animationDelay: "150ms" }} />
-                <span className="h-2 w-2 animate-bounce rounded-full bg-muted-foreground" style={{ animationDelay: "300ms" }} />
+                <span
+                  className="h-2 w-2 animate-bounce rounded-full bg-muted-foreground"
+                  style={{ animationDelay: "0ms" }}
+                />
+                <span
+                  className="h-2 w-2 animate-bounce rounded-full bg-muted-foreground"
+                  style={{ animationDelay: "150ms" }}
+                />
+                <span
+                  className="h-2 w-2 animate-bounce rounded-full bg-muted-foreground"
+                  style={{ animationDelay: "300ms" }}
+                />
               </div>
             </div>
           </div>
@@ -201,7 +213,10 @@ function Coach() {
       )}
 
       <form
-        onSubmit={(e) => { e.preventDefault(); send(input); }}
+        onSubmit={(e) => {
+          e.preventDefault();
+          send(input);
+        }}
         className="sticky bottom-[calc(env(safe-area-inset-bottom)+64px)] flex items-end gap-2 pb-3"
       >
         <textarea

@@ -1,4 +1,12 @@
-import { createContext, ReactNode, useCallback, useContext, useMemo, useRef, useState } from "react";
+import {
+  createContext,
+  ReactNode,
+  useCallback,
+  useContext,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -27,7 +35,9 @@ type BrowserSpeechRecognition = {
   onstart: (() => void) | null;
   onend: (() => void) | null;
   onerror: ((event: { error?: string }) => void) | null;
-  onresult: ((event: { resultIndex: number; results: ArrayLike<SpeechRecognitionResultLike> }) => void) | null;
+  onresult:
+    | ((event: { resultIndex: number; results: ArrayLike<SpeechRecognitionResultLike> }) => void)
+    | null;
 };
 
 type SpeechRecognitionCtor = new () => BrowserSpeechRecognition;
@@ -106,7 +116,8 @@ function parseClockDate(text: string) {
   let hours = Number(clock[1]);
   const minutes = Number(clock[2] ?? "0");
   const meridiem = clock[3]?.toLowerCase();
-  if (!Number.isInteger(hours) || !Number.isInteger(minutes) || minutes < 0 || minutes > 59) return null;
+  if (!Number.isInteger(hours) || !Number.isInteger(minutes) || minutes < 0 || minutes > 59)
+    return null;
   if (meridiem === "pm" && hours < 12) hours += 12;
   if (meridiem === "am" && hours === 12) hours = 0;
   if (hours < 0 || hours > 23) return null;
@@ -114,7 +125,11 @@ function parseClockDate(text: string) {
 }
 
 function formatClock(date: Date) {
-  return new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", hour12: false }).format(date);
+  return new Intl.DateTimeFormat(undefined, {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(date);
 }
 
 function periodDate(text: string) {
@@ -168,7 +183,9 @@ export function VoiceAssistantProvider({ children }: { children: ReactNode }) {
     if (!user) return [] as TaskRecord[];
     const { data, error } = await supabase
       .from("tasks")
-      .select("id, title, estimated_minutes, energy_required, priority, deadline, scheduled_start, scheduled_end, status")
+      .select(
+        "id, title, estimated_minutes, energy_required, priority, deadline, scheduled_start, scheduled_end, status",
+      )
       .eq("user_id", user.id)
       .neq("status", "done")
       .order("scheduled_start", { ascending: true, nullsFirst: false })
@@ -178,13 +195,14 @@ export function VoiceAssistantProvider({ children }: { children: ReactNode }) {
     return (data ?? []) as TaskRecord[];
   }, [user]);
 
-  const generatePlan = useCallback(async (energy: EnergyLevel | null = null) => {
-    if (!user) throw new Error("Please sign in first.");
-    const tasks = await fetchOpenTasks();
-    if (tasks.length === 0) return 0;
-    const data = await invokeEdgeFunction<{ schedule?: Array<{ task_id: string; start_iso: string; end_iso: string }> }>(
-      "generate-plan",
-      {
+  const generatePlan = useCallback(
+    async (energy: EnergyLevel | null = null) => {
+      if (!user) throw new Error("Please sign in first.");
+      const tasks = await fetchOpenTasks();
+      if (tasks.length === 0) return 0;
+      const data = await invokeEdgeFunction<{
+        schedule?: Array<{ task_id: string; start_iso: string; end_iso: string }>;
+      }>("generate-plan", {
         tasks: tasks.map((task) => ({
           id: task.id,
           title: task.title,
@@ -196,166 +214,208 @@ export function VoiceAssistantProvider({ children }: { children: ReactNode }) {
         currentEnergy: energy,
         peakHours: ["09:00", "11:30"],
         now: new Date().toISOString(),
-      },
-    );
-    const schedule = data.schedule ?? [];
-    await Promise.all(
-      schedule.map((slot) =>
-        supabase
-          .from("tasks")
-          .update({ scheduled_start: slot.start_iso, scheduled_end: slot.end_iso })
-          .eq("id", slot.task_id)
-          .eq("user_id", user.id),
-      ),
-    );
-    return schedule.length;
-  }, [fetchOpenTasks, user]);
-
-  const addTask = useCallback(async (text: string) => {
-    if (!user) throw new Error("Please sign in first.");
-    const scheduledStart = parseClockDate(text) ?? periodDate(text);
-    const cleanTitle = titleCase(stripTiming(text.replace(/^add task:?\s*/i, "")));
-    if (!cleanTitle) throw new Error("Tell me the task name.");
-    const scheduledEnd = scheduledStart ? new Date(scheduledStart.getTime() + 30 * 60_000) : null;
-    const { data, error } = await supabase
-      .from("tasks")
-      .insert({
-        user_id: user.id,
-        title: cleanTitle,
-        estimated_minutes: 30,
-        energy_required: "medium",
-        priority: 3,
-        scheduled_start: scheduledStart?.toISOString() ?? null,
-        scheduled_end: scheduledEnd?.toISOString() ?? null,
-      })
-      .select("id")
-      .single();
-    if (error) throw error;
-    if (scheduledStart && data?.id) {
-      await requestPermission();
-      await createReminder({
-        taskId: data.id,
-        title: cleanTitle,
-        message: `Time to work on ${cleanTitle}.`,
-        fireAt: scheduledStart,
       });
-    }
-    return scheduledStart
-      ? `I've added ${cleanTitle} and scheduled it for ${formatClock(scheduledStart)}.`
-      : `I've added ${cleanTitle} to your tasks.`;
-  }, [createReminder, requestPermission, user]);
+      const schedule = data.schedule ?? [];
+      await Promise.all(
+        schedule.map((slot) =>
+          supabase
+            .from("tasks")
+            .update({ scheduled_start: slot.start_iso, scheduled_end: slot.end_iso })
+            .eq("id", slot.task_id)
+            .eq("user_id", user.id),
+        ),
+      );
+      return schedule.length;
+    },
+    [fetchOpenTasks, user],
+  );
 
-  const setReminderFromVoice = useCallback(async (text: string) => {
-    const minutes = parseDurationMinutes(text);
-    const fireAt = parseClockDate(text);
-    const rawTitle = text.match(/remind me to\s+(.+?)(?:\s+(?:in|after|at|by)\b|$)/i)?.[1]
-      ?? text.match(/wake me up(?:\s+(.+?))?(?:\s+(?:at|in|after)\b|$)/i)?.[1]
-      ?? "wake up";
-    const title = titleCase(rawTitle === "wake up" ? "Wake up" : rawTitle);
-    const target = fireAt ?? (minutes ? new Date(Date.now() + minutes * 60_000) : null);
-    if (!target) throw new Error("Tell me when to remind you.");
-    await requestPermission();
-    const reminder = await createReminder({
-      taskId: null,
-      title,
-      message: `Time to ${title.toLowerCase()}${title.toLowerCase().includes("chai") ? " ☕" : "."}`,
-      fireAt: target,
-    });
-    if (!reminder) throw new Error("I couldn't save that reminder.");
-    return fireAt
-      ? `I've scheduled your ${title.toLowerCase()} reminder for ${formatClock(target)}.`
-      : `I've scheduled your ${title.toLowerCase()} reminder for ${minutes} minutes.`;
-  }, [createReminder, requestPermission]);
+  const addTask = useCallback(
+    async (text: string) => {
+      if (!user) throw new Error("Please sign in first.");
+      const scheduledStart = parseClockDate(text) ?? periodDate(text);
+      const cleanTitle = titleCase(stripTiming(text.replace(/^add task:?\s*/i, "")));
+      if (!cleanTitle) throw new Error("Tell me the task name.");
+      const scheduledEnd = scheduledStart ? new Date(scheduledStart.getTime() + 30 * 60_000) : null;
+      const { data, error } = await supabase
+        .from("tasks")
+        .insert({
+          user_id: user.id,
+          title: cleanTitle,
+          estimated_minutes: 30,
+          energy_required: "medium",
+          priority: 3,
+          scheduled_start: scheduledStart?.toISOString() ?? null,
+          scheduled_end: scheduledEnd?.toISOString() ?? null,
+        })
+        .select("id")
+        .single();
+      if (error) throw error;
+      if (scheduledStart && data?.id) {
+        await requestPermission();
+        await createReminder({
+          taskId: data.id,
+          title: cleanTitle,
+          message: `Time to work on ${cleanTitle}.`,
+          fireAt: scheduledStart,
+        });
+      }
+      return scheduledStart
+        ? `I've added ${cleanTitle} and scheduled it for ${formatClock(scheduledStart)}.`
+        : `I've added ${cleanTitle} to your tasks.`;
+    },
+    [createReminder, requestPermission, user],
+  );
 
-  const logEnergy = useCallback(async (level: EnergyLevel) => {
-    if (!user) throw new Error("Please sign in first.");
-    const { error } = await supabase.from("energy_logs").insert({ user_id: user.id, level });
-    if (error) throw error;
-    const count = level === "low" ? await generatePlan(level).catch(() => 0) : 0;
-    return count > 0
-      ? "I've logged low energy and lightened your plan."
-      : `I've logged your ${level} energy.`;
-  }, [generatePlan, user]);
+  const setReminderFromVoice = useCallback(
+    async (text: string) => {
+      const minutes = parseDurationMinutes(text);
+      const fireAt = parseClockDate(text);
+      const rawTitle =
+        text.match(/remind me to\s+(.+?)(?:\s+(?:in|after|at|by)\b|$)/i)?.[1] ??
+        text.match(/wake me up(?:\s+(.+?))?(?:\s+(?:at|in|after)\b|$)/i)?.[1] ??
+        "wake up";
+      const title = titleCase(rawTitle === "wake up" ? "Wake up" : rawTitle);
+      const target = fireAt ?? (minutes ? new Date(Date.now() + minutes * 60_000) : null);
+      if (!target) throw new Error("Tell me when to remind you.");
+      await requestPermission();
+      const reminder = await createReminder({
+        taskId: null,
+        title,
+        message: `Time to ${title.toLowerCase()}${title.toLowerCase().includes("chai") ? " ☕" : "."}`,
+        fireAt: target,
+      });
+      if (!reminder) throw new Error("I couldn't save that reminder.");
+      return fireAt
+        ? `I've scheduled your ${title.toLowerCase()} reminder for ${formatClock(target)}.`
+        : `I've scheduled your ${title.toLowerCase()} reminder for ${minutes} minutes.`;
+    },
+    [createReminder, requestPermission],
+  );
 
-  const moveTask = useCallback(async (text: string) => {
-    if (!user) throw new Error("Please sign in first.");
-    const target = parseClockDate(text) ?? periodDate(text);
-    const taskName = text.match(/^move\s+(.+?)\s+(?:to|at|by)\s+/i)?.[1]?.trim();
-    if (!target || !taskName) throw new Error("Tell me which task and when to move it.");
-    const { data, error } = await supabase
-      .from("tasks")
-      .select("id, title, estimated_minutes")
-      .eq("user_id", user.id)
-      .neq("status", "done")
-      .ilike("title", `%${taskName}%`)
-      .limit(1)
-      .maybeSingle();
-    if (error) throw error;
-    if (!data) throw new Error(`I couldn't find ${taskName}.`);
-    const end = new Date(target.getTime() + (data.estimated_minutes ?? 30) * 60_000);
-    const { error: updateError } = await supabase
-      .from("tasks")
-      .update({ scheduled_start: target.toISOString(), scheduled_end: end.toISOString() })
-      .eq("id", data.id)
-      .eq("user_id", user.id);
-    if (updateError) throw updateError;
-    return `I've moved ${data.title} to ${formatClock(target)}.`;
-  }, [user]);
+  const logEnergy = useCallback(
+    async (level: EnergyLevel) => {
+      if (!user) throw new Error("Please sign in first.");
+      const { error } = await supabase.from("energy_logs").insert({ user_id: user.id, level });
+      if (error) throw error;
+      const count = level === "low" ? await generatePlan(level).catch(() => 0) : 0;
+      return count > 0
+        ? "I've logged low energy and lightened your plan."
+        : `I've logged your ${level} energy.`;
+    },
+    [generatePlan, user],
+  );
+
+  const moveTask = useCallback(
+    async (text: string) => {
+      if (!user) throw new Error("Please sign in first.");
+      const target = parseClockDate(text) ?? periodDate(text);
+      const taskName = text.match(/^move\s+(.+?)\s+(?:to|at|by)\s+/i)?.[1]?.trim();
+      if (!target || !taskName) throw new Error("Tell me which task and when to move it.");
+      const { data, error } = await supabase
+        .from("tasks")
+        .select("id, title, estimated_minutes")
+        .eq("user_id", user.id)
+        .neq("status", "done")
+        .ilike("title", `%${taskName}%`)
+        .limit(1)
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) throw new Error(`I couldn't find ${taskName}.`);
+      const end = new Date(target.getTime() + (data.estimated_minutes ?? 30) * 60_000);
+      const { error: updateError } = await supabase
+        .from("tasks")
+        .update({ scheduled_start: target.toISOString(), scheduled_end: end.toISOString() })
+        .eq("id", data.id)
+        .eq("user_id", user.id);
+      if (updateError) throw updateError;
+      return `I've moved ${data.title} to ${formatClock(target)}.`;
+    },
+    [user],
+  );
 
   const suggestNow = useCallback(async () => {
     const tasks = await fetchOpenTasks();
     const now = Date.now();
-    const next = tasks.find((task) => task.scheduled_start && new Date(task.scheduled_start).getTime() >= now) ?? tasks[0];
+    const next =
+      tasks.find(
+        (task) => task.scheduled_start && new Date(task.scheduled_start).getTime() >= now,
+      ) ?? tasks[0];
     navigate({ to: "/today" });
     return next
       ? `Right now, start with ${next.title}. Keep it gentle and focused.`
       : "You're clear right now. Add a task or take a short reset.";
   }, [fetchOpenTasks, navigate]);
 
-  const runCommand = useCallback(async (command: string) => {
-    const text = command.trim();
-    if (!text) return;
-    setTranscript(text);
-    setState("thinking");
-    setResponse("");
-    setError("");
-    try {
-      const lower = text.toLowerCase();
-      let message = "";
-      if (/\b(open|go to|show)\b.*\b(tasks?|coach|today|home|focus)\b/.test(lower)) {
-        const route = lower.includes("coach") ? "/coach" : lower.includes("task") ? "/tasks" : lower.includes("focus") ? "/focus" : "/today";
-        navigate({ to: route });
-        message = `Opening ${route === "/today" ? "today" : route.slice(1)}.`;
-      } else if (/^(remind me|wake me up)\b/.test(lower)) {
-        message = await setReminderFromVoice(text);
-      } else if (/^add task:?\b/.test(lower)) {
-        message = await addTask(text);
-      } else if (/^move\b/.test(lower)) {
-        message = await moveTask(text);
-      } else if (/\b(i feel tired|energy is low|my energy is low|tired|exhausted|drained)\b/.test(lower)) {
-        message = await logEnergy("low");
-      } else if (/\b(energy is high|my energy is high|energized|energetic)\b/.test(lower)) {
-        message = await logEnergy("high");
-      } else if (/\b(plan my day|reschedule|reshape|schedule my day)\b/.test(lower)) {
-        const count = await generatePlan(null);
-        navigate({ to: "/today" });
-        message = count > 0 ? `I've reshaped ${count} tasks around your energy.` : "Add a few tasks first, then I'll plan your day.";
-      } else if (/\b(what should i do now|what next|next task)\b/.test(lower)) {
-        message = await suggestNow();
-      } else {
-        navigate({ to: "/coach" });
-        message = "I heard you. I opened Coach so we can work through that together.";
+  const runCommand = useCallback(
+    async (command: string) => {
+      const text = command.trim();
+      if (!text) return;
+      setTranscript(text);
+      setState("thinking");
+      setResponse("");
+      setError("");
+      try {
+        const lower = text.toLowerCase();
+        let message = "";
+        if (/\b(open|go to|show)\b.*\b(tasks?|coach|today|home|focus)\b/.test(lower)) {
+          const route = lower.includes("coach")
+            ? "/coach"
+            : lower.includes("task")
+              ? "/tasks"
+              : lower.includes("focus")
+                ? "/focus"
+                : "/today";
+          navigate({ to: route });
+          message = `Opening ${route === "/today" ? "today" : route.slice(1)}.`;
+        } else if (/^(remind me|wake me up)\b/.test(lower)) {
+          message = await setReminderFromVoice(text);
+        } else if (/^add task:?\b/.test(lower)) {
+          message = await addTask(text);
+        } else if (/^move\b/.test(lower)) {
+          message = await moveTask(text);
+        } else if (
+          /\b(i feel tired|energy is low|my energy is low|tired|exhausted|drained)\b/.test(lower)
+        ) {
+          message = await logEnergy("low");
+        } else if (/\b(energy is high|my energy is high|energized|energetic)\b/.test(lower)) {
+          message = await logEnergy("high");
+        } else if (/\b(plan my day|reschedule|reshape|schedule my day)\b/.test(lower)) {
+          const count = await generatePlan(null);
+          navigate({ to: "/today" });
+          message =
+            count > 0
+              ? `I've reshaped ${count} tasks around your energy.`
+              : "Add a few tasks first, then I'll plan your day.";
+        } else if (/\b(what should i do now|what next|next task)\b/.test(lower)) {
+          message = await suggestNow();
+        } else {
+          navigate({ to: "/coach" });
+          message = "I heard you. I opened Coach so we can work through that together.";
+        }
+        respond(message);
+      } catch (err) {
+        const message =
+          err instanceof EdgeFunctionError && err.status === 401
+            ? "Your session expired. Please sign in again."
+            : err instanceof Error
+              ? err.message
+              : "I couldn't complete that.";
+        fail(message);
       }
-      respond(message);
-    } catch (err) {
-      const message = err instanceof EdgeFunctionError && err.status === 401
-        ? "Your session expired. Please sign in again."
-        : err instanceof Error
-          ? err.message
-          : "I couldn't complete that.";
-      fail(message);
-    }
-  }, [addTask, fail, generatePlan, logEnergy, moveTask, navigate, respond, setReminderFromVoice, suggestNow]);
+    },
+    [
+      addTask,
+      fail,
+      generatePlan,
+      logEnergy,
+      moveTask,
+      navigate,
+      respond,
+      setReminderFromVoice,
+      suggestNow,
+    ],
+  );
 
   const stopListening = useCallback(() => {
     recognitionRef.current?.stop();
@@ -375,7 +435,9 @@ export function VoiceAssistantProvider({ children }: { children: ReactNode }) {
     }
     try {
       if (navigator.mediaDevices?.getUserMedia) {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        });
         stream.getTracks().forEach((track) => track.stop());
       }
       recognitionRef.current?.abort();
@@ -389,7 +451,12 @@ export function VoiceAssistantProvider({ children }: { children: ReactNode }) {
       recognition.lang = "en-US";
       recognition.maxAlternatives = 3;
       recognition.onstart = () => setState("listening");
-      recognition.onerror = (event) => fail(event.error === "not-allowed" ? "Microphone permission is blocked." : "I couldn't hear that clearly.");
+      recognition.onerror = (event) =>
+        fail(
+          event.error === "not-allowed"
+            ? "Microphone permission is blocked."
+            : "I couldn't hear that clearly.",
+        );
       recognition.onresult = (event) => {
         let finalText = "";
         let interimText = "";
@@ -399,32 +466,40 @@ export function VoiceAssistantProvider({ children }: { children: ReactNode }) {
           if (result.isFinal) finalText += chunk;
           else interimText += chunk;
         }
-        if (finalText) finalTranscriptRef.current = `${finalTranscriptRef.current} ${finalText}`.trim();
+        if (finalText)
+          finalTranscriptRef.current = `${finalTranscriptRef.current} ${finalText}`.trim();
         setTranscript((finalTranscriptRef.current || interimText).trim());
       };
       recognition.onend = () => {
         const finalText = finalTranscriptRef.current.trim();
         recognitionRef.current = null;
         if (finalText) void runCommand(finalText);
-        else setState((current) => current === "listening" ? "idle" : current);
+        else setState((current) => (current === "listening" ? "idle" : current));
       };
       recognitionRef.current = recognition;
       recognition.start();
     } catch (err) {
-      fail(err instanceof Error && err.name === "NotAllowedError" ? "Microphone permission is blocked." : "I couldn't start the microphone.");
+      fail(
+        err instanceof Error && err.name === "NotAllowedError"
+          ? "Microphone permission is blocked."
+          : "I couldn't start the microphone.",
+      );
     }
   }, [fail, runCommand, user]);
 
-  const value = useMemo<VoiceAssistantContextValue>(() => ({
-    supported: Boolean(recognitionCtor()),
-    state,
-    transcript,
-    response,
-    error,
-    startListening,
-    stopListening,
-    runCommand,
-  }), [error, response, runCommand, startListening, state, stopListening, transcript]);
+  const value = useMemo<VoiceAssistantContextValue>(
+    () => ({
+      supported: Boolean(recognitionCtor()),
+      state,
+      transcript,
+      response,
+      error,
+      startListening,
+      stopListening,
+      runCommand,
+    }),
+    [error, response, runCommand, startListening, state, stopListening, transcript],
+  );
 
   return <VoiceAssistantContext.Provider value={value}>{children}</VoiceAssistantContext.Provider>;
 }

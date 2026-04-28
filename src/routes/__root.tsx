@@ -1,4 +1,11 @@
-import { Outlet, Link, createRootRoute, HeadContent, Scripts, useLocation } from "@tanstack/react-router";
+import {
+  Outlet,
+  Link,
+  createRootRoute,
+  HeadContent,
+  Scripts,
+  useLocation,
+} from "@tanstack/react-router";
 import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider } from "@/hooks/useAuth";
 import { ReminderProvider } from "@/hooks/useReminders";
@@ -37,10 +44,17 @@ export const Route = createRootRoute({
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, maximum-scale=1" },
       { title: "AI Life Manager — Energy-Based Productivity" },
-      { name: "description", content: "Plan your day around your energy, not just deadlines. AI-powered scheduling, smart breaks, and gentle nudges." },
+      {
+        name: "description",
+        content:
+          "Plan your day around your energy, not just deadlines. AI-powered scheduling, smart breaks, and gentle nudges.",
+      },
       { name: "theme-color", content: "#f9faf7" },
       { property: "og:title", content: "AI Life Manager" },
-      { property: "og:description", content: "Energy-based productivity OS — your calm AI coach for the day." },
+      {
+        property: "og:description",
+        content: "Energy-based productivity OS — your calm AI coach for the day.",
+      },
       { property: "og:type", content: "website" },
     ],
     links: [
@@ -108,8 +122,15 @@ function BottomNav() {
               to={to}
               className="flex flex-1 flex-col items-center gap-0.5 rounded-2xl px-2 py-2 transition-colors"
             >
-              <Icon className={`h-5 w-5 transition-colors ${active ? "text-primary" : "text-muted-foreground"}`} strokeWidth={active ? 2.4 : 1.8} />
-              <span className={`text-[10px] font-medium tracking-wide ${active ? "text-primary" : "text-muted-foreground"}`}>{label}</span>
+              <Icon
+                className={`h-5 w-5 transition-colors ${active ? "text-primary" : "text-muted-foreground"}`}
+                strokeWidth={active ? 2.4 : 1.8}
+              />
+              <span
+                className={`text-[10px] font-medium tracking-wide ${active ? "text-primary" : "text-muted-foreground"}`}
+              >
+                {label}
+              </span>
             </Link>
           );
         })}
