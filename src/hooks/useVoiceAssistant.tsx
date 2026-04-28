@@ -159,35 +159,44 @@ function chooseVoice(settings: VoiceSettings) {
   return (
     voices.find((voice) =>
       hints.some((hint) => `${voice.name} ${voice.lang}`.toLowerCase().includes(hint)),
-    ) ?? voices.find((voice) => voice.lang.toLowerCase().startsWith("en")) ?? null
+    ) ??
+    voices.find((voice) => voice.lang.toLowerCase().startsWith("en")) ??
+    null
   );
 }
 
 function prepareSpeechText(text: string, settings: VoiceSettings) {
   if (settings.responseLength === "brief") return text.replace(/\s+/g, " ").trim();
-  return text
-    .replace(/\.\s+/g, ". ... ")
-    .replace(/,\s+/g, ", ")
-    .replace(/ — /g, ". ... ")
-    .trim();
+  return text.replace(/\.\s+/g, ". ... ").replace(/,\s+/g, ", ").replace(/ — /g, ". ... ").trim();
 }
 
-function speak(text: string, settings: VoiceSettings, tone: "gentle" | "focused" | "neutral" = "neutral") {
+function speak(
+  text: string,
+  settings: VoiceSettings,
+  tone: "gentle" | "focused" | "neutral" = "neutral",
+) {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
   if (settings.muted) return;
   window.speechSynthesis.cancel();
   const profile = VOICE_STYLE_PROFILES[settings.style];
   const utterance = new SpeechSynthesisUtterance(prepareSpeechText(text, settings));
   utterance.voice = chooseVoice(settings);
-  utterance.rate = Math.min(1.25, Math.max(0.72, settings.speed * profile.rate * (tone === "gentle" ? 0.94 : 1)));
-  utterance.pitch = Math.min(1.35, Math.max(0.65, settings.pitch * profile.pitch * (tone === "focused" ? 0.98 : 1)));
+  utterance.rate = Math.min(
+    1.25,
+    Math.max(0.72, settings.speed * profile.rate * (tone === "gentle" ? 0.94 : 1)),
+  );
+  utterance.pitch = Math.min(
+    1.35,
+    Math.max(0.65, settings.pitch * profile.pitch * (tone === "focused" ? 0.98 : 1)),
+  );
   utterance.volume = 0.86;
   window.speechSynthesis.speak(utterance);
 }
 
 function inferTone(text: string): "gentle" | "focused" | "neutral" {
   const lower = text.toLowerCase();
-  if (/\b(tired|exhausted|drained|sad|overwhelmed|anxious|stressed|low)\b/.test(lower)) return "gentle";
+  if (/\b(tired|exhausted|drained|sad|overwhelmed|anxious|stressed|low)\b/.test(lower))
+    return "gentle";
   if (/\b(plan|focus|schedule|next|start|work|coach)\b/.test(lower)) return "focused";
   return "neutral";
 }
@@ -287,21 +296,27 @@ export function VoiceAssistantProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const respond = useCallback((message: string) => {
-    setResponse(message);
-    setError("");
-    setState("success");
-    toast.success(message);
-    speak(message, settings, inferTone(`${transcript} ${message}`));
-  }, [settings, transcript]);
+  const respond = useCallback(
+    (message: string) => {
+      setResponse(message);
+      setError("");
+      setState("success");
+      toast.success(message);
+      speak(message, settings, inferTone(`${transcript} ${message}`));
+    },
+    [settings, transcript],
+  );
 
-  const fail = useCallback((message: string) => {
-    setError(message);
-    setResponse("");
-    setState("error");
-    toast.error(message);
-    speak(message, settings, "gentle");
-  }, [settings]);
+  const fail = useCallback(
+    (message: string) => {
+      setError(message);
+      setResponse("");
+      setState("error");
+      toast.error(message);
+      speak(message, settings, "gentle");
+    },
+    [settings],
+  );
 
   const fetchOpenTasks = useCallback(async () => {
     if (!user) return [] as TaskRecord[];
@@ -624,7 +639,17 @@ export function VoiceAssistantProvider({ children }: { children: ReactNode }) {
       stopListening,
       runCommand,
     }),
-    [error, response, runCommand, settings, startListening, state, stopListening, transcript, updateSettings],
+    [
+      error,
+      response,
+      runCommand,
+      settings,
+      startListening,
+      state,
+      stopListening,
+      transcript,
+      updateSettings,
+    ],
   );
 
   return <VoiceAssistantContext.Provider value={value}>{children}</VoiceAssistantContext.Provider>;

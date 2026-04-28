@@ -1,5 +1,10 @@
 import { Loader2, Mic, MicOff, SlidersHorizontal, Volume2, VolumeX } from "lucide-react";
-import { VOICE_STYLES, type ResponseLength, useVoiceAssistant, type VoiceStyle } from "@/hooks/useVoiceAssistant";
+import {
+  VOICE_STYLES,
+  type ResponseLength,
+  useVoiceAssistant,
+  type VoiceStyle,
+} from "@/hooks/useVoiceAssistant";
 
 interface VoiceAssistantButtonProps {
   label?: string;
@@ -10,8 +15,17 @@ export function VoiceAssistantButton({
   label = "Voice assistant",
   compact = false,
 }: VoiceAssistantButtonProps) {
-  const { supported, state, transcript, response, error, settings, updateSettings, startListening, stopListening } =
-    useVoiceAssistant();
+  const {
+    supported,
+    state,
+    transcript,
+    response,
+    error,
+    settings,
+    updateSettings,
+    startListening,
+    stopListening,
+  } = useVoiceAssistant();
   const listening = state === "listening";
   const thinking = state === "thinking";
   const active = listening || thinking || transcript || response || error;
@@ -44,7 +58,12 @@ export function VoiceAssistantButton({
         <div className="mt-3 rounded-3xl border border-border bg-surface p-4 shadow-soft">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-              {settings.muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />} Lumen voice
+              {settings.muted ? (
+                <VolumeX className="h-3.5 w-3.5" />
+              ) : (
+                <Volume2 className="h-3.5 w-3.5" />
+              )}{" "}
+              Lumen voice
             </div>
             <button
               type="button"
@@ -55,12 +74,14 @@ export function VoiceAssistantButton({
               {settings.muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
             </button>
           </div>
-          {active && <p className="mt-2 min-h-5 text-sm text-foreground">
-            {transcript ||
-              (supported
-                ? "Say a command like “Remind me to drink chai in 10 minutes.”"
-                : "Voice input is not supported in this browser.")}
-          </p>}
+          {active && (
+            <p className="mt-2 min-h-5 text-sm text-foreground">
+              {transcript ||
+                (supported
+                  ? "Say a command like “Remind me to drink chai in 10 minutes.”"
+                  : "Voice input is not supported in this browser.")}
+            </p>
+          )}
           {(response || error) && (
             <p className={`mt-2 text-sm ${error ? "text-destructive" : "text-primary"}`}>
               {error || response}
@@ -84,8 +105,22 @@ export function VoiceAssistantButton({
               ))}
             </div>
             <div className="grid gap-3">
-              <LabeledRange label="Speed" value={settings.speed} min={0.75} max={1.2} step={0.01} onChange={(speed) => updateSettings({ speed })} />
-              <LabeledRange label="Pitch" value={settings.pitch} min={0.75} max={1.25} step={0.01} onChange={(pitch) => updateSettings({ pitch })} />
+              <LabeledRange
+                label="Speed"
+                value={settings.speed}
+                min={0.75}
+                max={1.2}
+                step={0.01}
+                onChange={(speed) => updateSettings({ speed })}
+              />
+              <LabeledRange
+                label="Pitch"
+                value={settings.pitch}
+                min={0.75}
+                max={1.25}
+                step={0.01}
+                onChange={(pitch) => updateSettings({ pitch })}
+              />
             </div>
             <div className="flex gap-2">
               {(["brief", "balanced", "detailed"] as ResponseLength[]).map((length) => (
@@ -106,10 +141,27 @@ export function VoiceAssistantButton({
   );
 }
 
-function LabeledRange({ label, value, min, max, step, onChange }: { label: string; value: number; min: number; max: number; step: number; onChange: (value: number) => void }) {
+function LabeledRange({
+  label,
+  value,
+  min,
+  max,
+  step,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  onChange: (value: number) => void;
+}) {
   return (
     <label className="grid gap-1 text-xs font-medium text-muted-foreground">
-      <span className="flex items-center justify-between"><span>{label}</span><span>{value.toFixed(2)}×</span></span>
+      <span className="flex items-center justify-between">
+        <span>{label}</span>
+        <span>{value.toFixed(2)}×</span>
+      </span>
       <input
         type="range"
         min={min}
