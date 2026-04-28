@@ -6,7 +6,12 @@ import { useAuth } from "@/hooks/useAuth";
 import { EnergyPicker, energyColorVar } from "@/components/EnergyPicker";
 import { Bell, BellOff, Clock3, Loader2, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
-import { formatDuration, formatReminderLabel, useReminders, useTaskReminder } from "@/hooks/useReminders";
+import {
+  formatDuration,
+  formatReminderLabel,
+  useReminders,
+  useTaskReminder,
+} from "@/hooks/useReminders";
 
 export const Route = createFileRoute("/tasks")({
   component: () => (
@@ -119,7 +124,9 @@ function Tasks() {
       <header className="flex items-center justify-between animate-fade-up">
         <div>
           <h1 className="text-3xl tracking-tight text-foreground">Tasks</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Tag energy & estimate. Lumen handles the rest.</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Tag energy & estimate. Lumen handles the rest.
+          </p>
         </div>
         <button
           onClick={() => setOpen(true)}
@@ -237,7 +244,14 @@ function nextClockDate(value: string) {
   const [hoursRaw, minutesRaw] = value.split(":");
   const hours = Number(hoursRaw);
   const minutes = Number(minutesRaw);
-  if (!Number.isInteger(hours) || !Number.isInteger(minutes) || hours < 0 || hours > 23 || minutes < 0 || minutes > 59) {
+  if (
+    !Number.isInteger(hours) ||
+    !Number.isInteger(minutes) ||
+    hours < 0 ||
+    hours > 23 ||
+    minutes < 0 ||
+    minutes > 59
+  ) {
     return null;
   }
   const next = new Date();
@@ -258,10 +272,19 @@ function TaskCard({
   const reminder = useTaskReminder(task.id);
   const { createReminder, cancelReminder, requestPermission, permission } = useReminders();
   const [menuOpen, setMenuOpen] = useState(false);
-  const suggestedMinutes = task.estimated_minutes > 60 ? task.estimated_minutes : Math.min(Math.max(task.estimated_minutes, 5), 60);
-  const [customMinutes, setCustomMinutes] = useState(task.estimated_minutes > 60 ? task.estimated_minutes % 60 || 30 : suggestedMinutes);
-  const [customHours, setCustomHours] = useState(task.estimated_minutes > 60 ? Math.floor(task.estimated_minutes / 60) : 0);
-  const [clockTime, setClockTime] = useState(() => toTimeInputValue(new Date(Date.now() + suggestedMinutes * 60_000)));
+  const suggestedMinutes =
+    task.estimated_minutes > 60
+      ? task.estimated_minutes
+      : Math.min(Math.max(task.estimated_minutes, 5), 60);
+  const [customMinutes, setCustomMinutes] = useState(
+    task.estimated_minutes > 60 ? task.estimated_minutes % 60 || 30 : suggestedMinutes,
+  );
+  const [customHours, setCustomHours] = useState(
+    task.estimated_minutes > 60 ? Math.floor(task.estimated_minutes / 60) : 0,
+  );
+  const [clockTime, setClockTime] = useState(() =>
+    toTimeInputValue(new Date(Date.now() + suggestedMinutes * 60_000)),
+  );
   const [mode, setMode] = useState<"countdown" | "clock">("countdown");
   const [, setTick] = useState(0);
 
@@ -412,24 +435,32 @@ function TaskCard({
                 ))}
                 <div className="mt-2 grid w-full grid-cols-[1fr_1fr_auto] gap-2">
                   <label className="min-w-0">
-                    <span className="mb-1 block text-[10px] font-medium text-muted-foreground">Hours</span>
+                    <span className="mb-1 block text-[10px] font-medium text-muted-foreground">
+                      Hours
+                    </span>
                     <input
                       type="number"
                       min={0}
                       max={168}
                       value={customHours}
-                      onChange={(e) => setCustomHours(Math.max(0, Math.min(168, parseInt(e.target.value || "0"))))}
+                      onChange={(e) =>
+                        setCustomHours(Math.max(0, Math.min(168, parseInt(e.target.value || "0"))))
+                      }
                       className="w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-foreground outline-none focus:border-primary"
                     />
                   </label>
                   <label className="min-w-0">
-                    <span className="mb-1 block text-[10px] font-medium text-muted-foreground">Minutes</span>
+                    <span className="mb-1 block text-[10px] font-medium text-muted-foreground">
+                      Minutes
+                    </span>
                     <input
                       type="number"
                       min={0}
                       max={59}
                       value={customMinutes}
-                      onChange={(e) => setCustomMinutes(Math.max(0, Math.min(59, parseInt(e.target.value || "0"))))}
+                      onChange={(e) =>
+                        setCustomMinutes(Math.max(0, Math.min(59, parseInt(e.target.value || "0"))))
+                      }
                       className="w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-foreground outline-none focus:border-primary"
                     />
                   </label>
@@ -440,7 +471,10 @@ function TaskCard({
                     Set
                   </button>
                 </div>
-                <p className="w-full text-[11px] text-muted-foreground">Custom: {formatDuration((Number(customHours) || 0) * 60 + (Number(customMinutes) || 0))}</p>
+                <p className="w-full text-[11px] text-muted-foreground">
+                  Custom:{" "}
+                  {formatDuration((Number(customHours) || 0) * 60 + (Number(customMinutes) || 0))}
+                </p>
               </>
             ) : (
               <div className="grid w-full grid-cols-[1fr_auto] gap-2">
