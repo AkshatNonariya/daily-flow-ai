@@ -2,6 +2,7 @@ import { Outlet, Link, createRootRoute, HeadContent, Scripts, useLocation } from
 import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider } from "@/hooks/useAuth";
 import { ReminderProvider } from "@/hooks/useReminders";
+import { VoiceAssistantProvider } from "@/hooks/useVoiceAssistant";
 import { ThemeProvider, useTheme } from "@/hooks/useTheme";
 import { Home, ListTodo, Timer, Sparkles, Moon, Sun } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -140,14 +141,16 @@ function RootComponent() {
     <ThemeProvider>
       <AuthProvider>
         <ReminderProvider>
-          <div className="min-h-screen bg-background">
-            <TopBar />
-            <main className={mounted ? "" : "opacity-0"}>
-              <Outlet />
-            </main>
-            <BottomNav />
-          </div>
-          <Toaster position="top-center" />
+          <VoiceAssistantProvider>
+            <div className="min-h-screen bg-background">
+              <TopBar />
+              <main className={mounted ? "" : "opacity-0"}>
+                <Outlet />
+              </main>
+              <BottomNav />
+            </div>
+            <Toaster position="top-center" />
+          </VoiceAssistantProvider>
         </ReminderProvider>
       </AuthProvider>
     </ThemeProvider>
