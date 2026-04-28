@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { EdgeFunctionError, invokeEdgeFunction } from "@/lib/invoke-edge-function";
+import { VoiceAssistantButton } from "@/components/VoiceAssistantButton";
 import { Send, Loader2, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 
@@ -146,6 +147,10 @@ function Coach() {
         <h1 className="text-3xl tracking-tight text-foreground">Coach</h1>
         <p className="mt-1 text-sm text-muted-foreground">Your calm AI companion. Speak freely.</p>
       </header>
+
+      <div className="mt-4 animate-fade-up" style={{ animationDelay: "60ms" }}>
+        <VoiceAssistantButton label="Speak a command" />
+      </div>
 
       <div ref={scrollRef} className="mt-5 flex-1 space-y-3 overflow-y-auto pb-4">
         {!historyLoaded ? (
