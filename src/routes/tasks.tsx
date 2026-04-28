@@ -4,9 +4,9 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { EnergyPicker, energyColorVar } from "@/components/EnergyPicker";
-import { Bell, BellOff, Loader2, Plus, Trash2, X } from "lucide-react";
+import { Bell, BellOff, Clock3, Loader2, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
-import { formatCountdown, useReminders, useTaskReminder } from "@/hooks/useReminders";
+import { formatDuration, formatReminderLabel, useReminders, useTaskReminder } from "@/hooks/useReminders";
 
 export const Route = createFileRoute("/tasks")({
   component: () => (
@@ -209,6 +209,25 @@ function Tasks() {
 
 const REMINDER_PRESETS = [5, 10, 15, 30, 60] as const;
 
+function toTimeInputValue(date: Date) {
+  const h = date.getHours().toString().padStart(2, "0");
+  const m = date.getMinutes().toString().padStart(2, "0");
+  return `${h}:${m}`;
+}
+
+function nextClockDate(value: string) {
+  const [hoursRaw, minutesRaw] = value.split(":");
+  const hours = Number(hoursRaw);
+  const minutes = Number(minutesRaw);
+  if (!Number.isInteger(hours) || !Number.isInteger(minutes) || hours < 0 || hours > 23 || minutes < 0 || minutes > 59) {
+    return null;
+  }
+  const next = new Date();
+  next.setHours(hours, minutes, 0, 0);
+  if (next.getTime() <= Date.now()) next.setDate(next.getDate() + 1);
+  return next;
+}
+
 function TaskCard({
   task,
   onToggle,
@@ -221,6 +240,11 @@ function TaskCard({
   const reminder = useTaskReminder(task.id);
   const { createReminder, cancelReminder, requestPermission, permission } = useReminders();
   const [menuOpen, setMenuOpen] = useState(false);
+  const suggestedMinutes = task.estimated_minutes > 60 ? task.estimated_minutes : Math.min(Math.max(task.estimated_minutes, 5), 60);
+  const [customMinutes, setCustomMinutes] = useState(task.estimated_minutes > 60 ? task.estimated_minutes % 60 || 30 : suggestedMinutes);
+  const [customHours, setCustomHours] = useState(task.estimated_minutes > 60 ? Math.floor(task.estimated_minutes / 60) : 0);
+  const [clockTime, setClockTime] = useState(() => toTimeInputValue(new Date(Date.now() + suggestedMinutes * 60_000)));
+  const [mode, setMode] = useState<"countdown" | "clock">("countdown");
   const [, setTick] = useState(0);
 
   useEffect(() => {
@@ -240,8 +264,33 @@ function TaskCard({
       message: `Time to work on "${task.title}".`,
       minutes,
     });
-    if (r) toast.success(`Reminder set for ${minutes} min`);
+    if (r) toast.success(`Reminder set for ${formatDuration(minutes)}`);
     else toast.error("Could not set reminder");
+  };
+
+  const setClockReminder = async () => {
+    const fireAt = nextClockDate(clockTime);
+    if (!fireAt) return toast.error("Enter a valid 24-hour time");
+    setMenuOpen(false);
+    if (permission === "default") await requestPermission();
+    const r = await createReminder({
+      taskId: task.id,
+      title: task.title,
+      message: `Time to work on "${task.title}".`,
+      fireAt,
+    });
+    if (r) toast.success(`Reminder set for ${formatReminderLabel(r.fire_at)}`);
+    else toast.error("Could not set reminder");
+  };
+
+  const setCustomCountdown = async () => {
+    const hours = Number(customHours) || 0;
+    const minutes = Number(customMinutes) || 0;
+    const total = hours * 60 + minutes;
+    if (total < 1 || hours > 168 || minutes > 59) {
+      return toast.error("Use 1–59 minutes, or up to 168 hours");
+    }
+    await setReminder(total);
   };
 
   const clear = async () => {
@@ -301,7 +350,7 @@ function TaskCard({
       {reminder && !menuOpen && (
         <div className="mt-2 flex items-center justify-between rounded-xl bg-primary/10 px-3 py-1.5">
           <span className="text-[11px] font-medium text-primary">
-            Reminder in {formatCountdown(reminder.fire_at)}
+            {formatReminderLabel(reminder.fire_at)}
           </span>
           <button
             onClick={clear}
@@ -314,19 +363,83 @@ function TaskCard({
 
       {menuOpen && (
         <div className="mt-3 rounded-xl border border-border bg-background p-3">
-          <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-            Remind me in
-          </p>
-          <div className="flex flex-wrap gap-1.5">
-            {REMINDER_PRESETS.map((m) => (
+          <div className="mb-3 flex rounded-full bg-muted p-1">
+            {(["countdown", "clock"] as const).map((item) => (
               <button
-                key={m}
-                onClick={() => setReminder(m)}
-                className="rounded-full bg-secondary px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-primary hover:text-primary-foreground"
+                key={item}
+                onClick={() => setMode(item)}
+                className={`flex flex-1 items-center justify-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
+                  mode === item ? "bg-surface text-primary shadow-soft" : "text-muted-foreground"
+                }`}
               >
-                {m < 60 ? `${m} min` : "1 hr"}
+                {item === "clock" && <Clock3 className="h-3 w-3" />}
+                {item === "countdown" ? "Countdown" : "Clock"}
               </button>
             ))}
+          </div>
+          <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+            {mode === "countdown" ? "Remind me in" : "Remind me at"}
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {mode === "countdown" ? (
+              <>
+                {REMINDER_PRESETS.map((m) => (
+                  <button
+                    key={m}
+                    onClick={() => setReminder(m)}
+                    className="rounded-full bg-secondary px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-primary hover:text-primary-foreground"
+                  >
+                    {formatDuration(m)}
+                  </button>
+                ))}
+                <div className="mt-2 grid w-full grid-cols-[1fr_1fr_auto] gap-2">
+                  <label className="min-w-0">
+                    <span className="mb-1 block text-[10px] font-medium text-muted-foreground">Hours</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={168}
+                      value={customHours}
+                      onChange={(e) => setCustomHours(Math.max(0, Math.min(168, parseInt(e.target.value || "0"))))}
+                      className="w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-foreground outline-none focus:border-primary"
+                    />
+                  </label>
+                  <label className="min-w-0">
+                    <span className="mb-1 block text-[10px] font-medium text-muted-foreground">Minutes</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={59}
+                      value={customMinutes}
+                      onChange={(e) => setCustomMinutes(Math.max(0, Math.min(59, parseInt(e.target.value || "0"))))}
+                      className="w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-foreground outline-none focus:border-primary"
+                    />
+                  </label>
+                  <button
+                    onClick={setCustomCountdown}
+                    className="self-end rounded-xl bg-primary px-3 py-2 text-xs font-medium text-primary-foreground"
+                  >
+                    Set
+                  </button>
+                </div>
+                <p className="w-full text-[11px] text-muted-foreground">Custom: {formatDuration((Number(customHours) || 0) * 60 + (Number(customMinutes) || 0))}</p>
+              </>
+            ) : (
+              <div className="grid w-full grid-cols-[1fr_auto] gap-2">
+                <input
+                  type="time"
+                  value={clockTime}
+                  onChange={(e) => setClockTime(e.target.value)}
+                  className="rounded-xl border border-border bg-surface px-3 py-2 text-sm text-foreground outline-none focus:border-primary"
+                />
+                <button
+                  onClick={setClockReminder}
+                  className="rounded-xl bg-primary px-4 py-2 text-xs font-medium text-primary-foreground"
+                >
+                  Set
+                </button>
+              </div>
+            )}
             {reminder && (
               <button
                 onClick={clear}
