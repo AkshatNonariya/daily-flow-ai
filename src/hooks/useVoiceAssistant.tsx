@@ -273,24 +273,35 @@ export function VoiceAssistantProvider({ children }: { children: ReactNode }) {
   const [transcript, setTranscript] = useState("");
   const [response, setResponse] = useState("");
   const [error, setError] = useState("");
+  const [settings, setSettings] = useState<VoiceSettings>(loadVoiceSettings);
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
   const finalTranscriptRef = useRef("");
+
+  const updateSettings = useCallback((nextSettings: Partial<VoiceSettings>) => {
+    setSettings((current) => {
+      const next = { ...current, ...nextSettings };
+      if (typeof window !== "undefined") {
+        window.localStorage.setItem("lumen-voice-settings", JSON.stringify(next));
+      }
+      return next;
+    });
+  }, []);
 
   const respond = useCallback((message: string) => {
     setResponse(message);
     setError("");
     setState("success");
     toast.success(message);
-    speak(message);
-  }, []);
+    speak(message, settings, inferTone(`${transcript} ${message}`));
+  }, [settings, transcript]);
 
   const fail = useCallback((message: string) => {
     setError(message);
     setResponse("");
     setState("error");
     toast.error(message);
-    speak(message);
-  }, []);
+    speak(message, settings, "gentle");
+  }, [settings]);
 
   const fetchOpenTasks = useCallback(async () => {
     if (!user) return [] as TaskRecord[];
