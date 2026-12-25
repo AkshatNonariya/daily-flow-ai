@@ -5,10 +5,11 @@
 //   - call clear_schedule() to wipe scheduled_start/end on tasks
 // All DB writes happen server-side via the user's auth token (RLS-scoped).
 
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
+import { requireUser } from "../_shared/require-user.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Access-Control-Allow-Headers":
     "authorization, x-client-info, apikey, content-type",
 };
@@ -85,7 +86,17 @@ Deno.serve(async (req) => {
     return new Response(null, { headers: corsHeaders });
   }
 
+  if (req.method !== "POST") {
+    return new Response(JSON.stringify({ error: "Method not allowed." }), {
+      status: 405,
+      headers: { ...corsHeaders, "Content-Type": "application/json", Allow: "POST, OPTIONS" },
+    });
+  }
+
   try {
+    const auth = await requireUser(req, corsHeaders);
+    if (auth instanceof Response) return auth;
+    const { supabase } = auth;
     const { messages, context } = (await req.json()) as {
       messages: Msg[];
       context?: { tasks?: TaskCtx[]; energy?: string | null; time?: string };
@@ -93,14 +104,6 @@ Deno.serve(async (req) => {
 
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY is not configured");
-
-    const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
-    const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
-    const authHeader = req.headers.get("Authorization") ?? "";
-
-    const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-      global: { headers: { Authorization: authHeader } },
-    });
 
     const taskCtx = context?.tasks ?? [];
     const systemPrompt = `You are the AI Coach inside "AI Life Manager" — a calm, empathetic productivity companion focused on **human energy**, not just deadlines.
